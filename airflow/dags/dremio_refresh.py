@@ -89,6 +89,33 @@ def _run_dremio_sql(session: requests.Session, sql: str, poll_timeout: int = 180
     raise TimeoutError(f"[DREMIO TIMEOUT] Quá {poll_timeout}s chờ lệnh SQL: {sql}")
 
 
+def _query_dremio_rows(
+    session: requests.Session,
+    sql: str,
+    poll_timeout: int = 180,
+) -> List[Dict[str, Any]]:
+    """Chạy truy vấn SQL trên Dremio REST API và đọc toàn bộ dòng kết quả."""
+    base_url = _dremio_base_url()
+    job_info = _run_dremio_sql(session, sql, poll_timeout=poll_timeout)
+    job_id = job_info["job_id"]
+
+    rows: List[Dict[str, Any]] = []
+    offset = 0
+    limit = 500
+    while True:
+        res_resp = session.get(
+            f"{base_url}/api/v3/job/{job_id}/results?offset={offset}&limit={limit}",
+            timeout=30,
+        )
+        res_resp.raise_for_status()
+        batch = res_resp.json().get("rows", [])
+        rows.extend(batch)
+        if len(batch) < limit:
+            break
+        offset += limit
+    return rows
+
+
 def refresh_gold_metadata(
     session: requests.Session,
     tables: List[str] = GOLD_TABLES,
@@ -114,20 +141,21 @@ def refresh_gold_reflections(
     """
     Việc thứ hai (Design Serving): Làm mới các Reflection phụ thuộc bảng Gold
     sau khi siêu dữ liệu bảng Gold đã được cập nhật.
+    Tương thích Dremio OSS 25.0:
+    - Liệt kê Reflection đang bật qua bảng hệ thống sys.reflections (GET /api/v3/reflection trả 405).
+    - Kích hoạt làm mới qua REST API POST /api/v3/catalog/{dataset_id}/refresh (trả 204 No Content).
     """
     base_url = _dremio_base_url()
     refreshed_datasets: List[str] = []
 
-    # Lấy danh sách Reflection hiện có để biết những bảng Gold nào đang có Reflection
-    refl_resp = session.get(f"{base_url}/api/v3/reflection", timeout=30)
-    refl_resp.raise_for_status()
-    reflections = refl_resp.json().get("data", [])
-
-    # Ánh xạ datasetId của các reflection đang bật
+    reflection_rows = _query_dremio_rows(
+        session,
+        "SELECT DISTINCT dataset_id FROM sys.reflections WHERE status != 'DISABLED'",
+    )
     active_dataset_ids = {
-        r.get("datasetId")
-        for r in reflections
-        if r.get("enabled", True) and r.get("datasetId")
+        row.get("dataset_id")
+        for row in reflection_rows
+        if row.get("dataset_id")
     }
 
     if not active_dataset_ids:
@@ -140,8 +168,9 @@ def refresh_gold_reflections(
             continue
         ds_id = ds_resp.json().get("id")
         if ds_id in active_dataset_ids:
-            sql = f'ALTER DATASET "{catalog}"."gold"."{table}" REFRESH REFLECTIONS'
-            _run_dremio_sql(session, sql)
+            refresh_resp = session.post(f"{base_url}/api/v3/catalog/{ds_id}/refresh", timeout=60)
+            if refresh_resp.status_code not in (200, 202, 204):
+                refresh_resp.raise_for_status()
             refreshed_datasets.append(f"{catalog}.gold.{table}")
 
     return refreshed_datasets
