@@ -34,6 +34,7 @@ airflow/logs/
 
 # Temporary & scratches
 scratch/
+temp/
 
 # Coding agent
 .agents/
