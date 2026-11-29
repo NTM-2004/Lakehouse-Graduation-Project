@@ -36,11 +36,18 @@ WITH silver_dq_rows AS (
 -- và đối chiếu trực tiếp với seed flag_catalog (không viết cứng danh sách mã cờ; chuẩn hóa T1:<cột> -> T1)
 silver_flag_tokens AS (
     SELECT DISTINCT
-        s.table_name,
-        TRIM(CAST(FLATTEN(REGEXP_SPLIT(s.dq_flag, ',', 'ALL', -1)) AS VARCHAR)) AS raw_flag
+        table_name,
+        TRIM(CAST(flag_token AS VARCHAR)) AS raw_flag
     FROM (
-        SELECT DISTINCT table_name, dq_flag FROM silver_dq_rows
-    ) s
+        SELECT
+            table_name,
+            FLATTEN(
+                REGEXP_SPLIT(dq_flag, ',', 'ALL', -1)
+            ) AS flag_token
+        FROM (
+            SELECT DISTINCT table_name, dq_flag FROM silver_dq_rows
+        ) s
+    ) flattened
 ),
 
 normalized_silver_flags AS (
