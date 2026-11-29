@@ -155,8 +155,10 @@ def run_dbt_silver(
         )
 
     _run_dbt_cli(["seed"], batch_id=batch_id, project_dir=project_dir, profiles_dir=profiles_dir)
+    # Loại trừ gold_gt* khỏi bước Silver vì một số test Gold (vd: gold_gt04, gt05, gt07, gt08)
+    # tham chiếu cả bảng Silver lẫn Gold; chúng sẽ chạy ở bước run_dbt_gold sau khi Gold được dựng.
     _run_dbt_cli(
-        ["build", "--select", "path:models/silver", "--fail-fast"],
+        ["build", "--select", "path:models/silver", "--exclude", "gold_gt*", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
