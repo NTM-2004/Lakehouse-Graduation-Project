@@ -36,16 +36,18 @@ WITH silver_dq_rows AS (
 -- (không viết cứng danh sách mã cờ trong SQL; hỗ trợ chuẩn hóa T1:<cột> -> T1)
 silver_flag_tokens AS (
     SELECT DISTINCT
-        s.table_name,
-        TRIM(CAST(t.flag_token AS VARCHAR)) AS raw_flag
+        table_name,
+        TRIM(CAST(flag_token AS VARCHAR)) AS raw_flag
     FROM (
-        SELECT DISTINCT table_name, dq_flag FROM silver_dq_rows
-    ) s,
-    LATERAL (
-        SELECT FLATTEN(
-            CONVERT_FROM('["' || REPLACE(s.dq_flag, ',', '","') || '"]', 'JSON')
-        ) AS flag_token
-    ) t
+        SELECT
+            table_name,
+            FLATTEN(
+                REGEXP_SPLIT(dq_flag, ',', 'ALL', -1)
+            ) AS flag_token
+        FROM (
+            SELECT DISTINCT table_name, dq_flag FROM silver_dq_rows
+        ) s
+    ) flattened
 ),
 
 normalized_silver_flags AS (
@@ -70,32 +72,25 @@ unknown_flags_in_silver AS (
         ON nf.norm_flag = fc.flag_id
        AND (fc.table_name = nf.table_name OR fc.table_name = 'moi bang')
     WHERE fc.flag_id IS NULL
-),
-
+)
+{% if is_final_batch() %},
 -- Chiều 2 (Catalog -> Silver): mọi cờ trong flag_catalog (trừ T1 theo R319) phải xuất hiện sau batch cuối
 missing_catalog_flags AS (
-    {% if is_final_batch() %}
     SELECT
         'catalog_to_silver' AS check_direction,
         fc.table_name,
         fc.flag_id AS detail_value
     FROM {{ ref('flag_catalog') }} fc
+    LEFT JOIN normalized_silver_flags nf
+        ON fc.table_name = nf.table_name
+       AND fc.flag_id = nf.norm_flag
     WHERE fc.flag_id != 'T1'
-      AND NOT EXISTS (
-          SELECT 1
-          FROM silver_dq_rows s
-          WHERE s.table_name = fc.table_name
-            AND (',' || s.dq_flag || ',') LIKE '%,' || fc.flag_id || ',%'
-      )
-    {% else %}
-    SELECT
-        CAST(NULL AS VARCHAR) AS check_direction,
-        CAST(NULL AS VARCHAR) AS table_name,
-        CAST(NULL AS VARCHAR) AS detail_value
-    WHERE 1 = 0
-    {% endif %}
+      AND nf.norm_flag IS NULL
 )
 
 SELECT check_direction, table_name, detail_value FROM unknown_flags_in_silver
 UNION ALL
 SELECT check_direction, table_name, detail_value FROM missing_catalog_flags
+{% else %}
+SELECT check_direction, table_name, detail_value FROM unknown_flags_in_silver
+{% endif %}

@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List
 
 from airflow import DAG
-from airflow.exceptions import AirflowSkipException
+from airflow.exceptions import AirflowFailException, AirflowSkipException
 from airflow.models.param import Param
 from airflow.operators.python import PythonOperator
 from airflow.utils.state import State
@@ -163,12 +163,19 @@ def _task_record_ops_log(batch_id: str, group_id: str, **context) -> dict:
     dag_run = context["dag_run"]
     ti = context["ti"]
 
+    # Nếu batch trước đã thất bại khiến gate bị upstream_failed -> KHÔNG ghi ops_batch_run,
+    # nhưng ném AirflowFailException để chặn mọi batch sau và giữ trạng thái DAG Run = failed (F11).
+    gate_ti = dag_run.get_task_instance(f"{group_id}.gate_start")
+    if gate_ti and gate_ti.state == State.UPSTREAM_FAILED:
+        raise AirflowFailException(
+            f"Dừng lan truyền do batch trước đã thất bại (gate_start=upstream_failed); "
+            f"không chạy và không ghi ops_batch_run cho batch '{batch_id}'."
+        )
+
     if not _is_batch_selected(batch_id, dag_run.conf, context.get("params", {})):
         raise AirflowSkipException(f"Batch '{batch_id}' không được chọn; không ghi ops_batch_run.")
 
-    # Nếu batch trước trong chế độ 'tất cả' đã thất bại khiến gate bị upstream_failed -> không chạy & không ghi
-    gate_ti = dag_run.get_task_instance(f"{group_id}.gate_start")
-    if gate_ti and gate_ti.state in (State.UPSTREAM_FAILED, State.SKIPPED):
+    if gate_ti and gate_ti.state == State.SKIPPED:
         raise AirflowSkipException(
             f"Batch '{batch_id}' chưa từng khởi chạy do trạng thái gate_start={gate_ti.state}."
         )
