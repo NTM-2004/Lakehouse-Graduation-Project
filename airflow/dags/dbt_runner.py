@@ -13,12 +13,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
 from typing import Any, Dict, List, Optional
 
 import requests
 
 DBT_PROJECT_DIR = os.getenv("DBT_PROJECT_DIR", "/opt/airflow/dbt")
 DBT_PROFILES_DIR = os.getenv("DBT_PROFILES_DIR", "/opt/airflow/dbt")
+DBT_TARGET_PATH = os.getenv("DBT_TARGET_PATH", "").strip()
 DBT_BIN = os.getenv("DBT_BIN", "dbt")
 
 # Thứ tự dựng Gold theo Design Build (R241-R243)
@@ -59,12 +61,21 @@ class DbtStepFailedError(RuntimeError):
         self.failed_model = failed_model
 
 
+def _resolve_target_dir(project_dir: str = DBT_PROJECT_DIR) -> str:
+    """Xác định thư mục target của dbt (ưu tiên DBT_TARGET_PATH để tránh I/O bind mount Windows)."""
+    target_env = os.getenv("DBT_TARGET_PATH", DBT_TARGET_PATH).strip()
+    if not target_env:
+        return os.path.join(project_dir, "target")
+    return target_env if os.path.isabs(target_env) else os.path.join(project_dir, target_env)
+
+
 def _extract_failed_model(project_dir: str = DBT_PROJECT_DIR) -> Optional[str]:
     """
-    Đọc dbt/target/run_results.json để trích xuất tên model dbt đầu tiên gây lỗi (error/fail).
+    Đọc run_results.json trong thư mục target của dbt để trích xuất tên model dbt đầu tiên gây lỗi (error/fail).
     """
-    results_path = os.path.join(project_dir, "target", "run_results.json")
-    manifest_path = os.path.join(project_dir, "target", "manifest.json")
+    target_dir = _resolve_target_dir(project_dir=project_dir)
+    results_path = os.path.join(target_dir, "run_results.json")
+    manifest_path = os.path.join(target_dir, "manifest.json")
     if not os.path.exists(results_path):
         return None
 
@@ -122,6 +133,9 @@ def _run_dbt_cli(
         "--vars",
         vars_json,
     ]
+    target_env = os.getenv("DBT_TARGET_PATH", DBT_TARGET_PATH).strip()
+    if target_env:
+        cmd.extend(["--target-path", target_env])
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         failed_model = _extract_failed_model(project_dir=project_dir)
@@ -154,11 +168,19 @@ def run_dbt_silver(
             failed_model=target,
         )
 
-    _run_dbt_cli(["seed"], batch_id=batch_id, project_dir=project_dir, profiles_dir=profiles_dir)
+    # Gộp seed + Silver trong 1 lệnh dbt build để bỏ 1 lần khởi động/parse CLI (vẫn giữ --no-partial-parse).
     # Loại trừ gold_gt* khỏi bước Silver vì một số test Gold (vd: gold_gt04, gt05, gt07, gt08)
     # tham chiếu cả bảng Silver lẫn Gold; chúng sẽ chạy ở bước run_dbt_gold sau khi Gold được dựng.
     _run_dbt_cli(
-        ["build", "--select", "path:models/silver", "--exclude", "gold_gt*", "--fail-fast"],
+        [
+            "build",
+            "--select",
+            "resource_type:seed",
+            "path:models/silver",
+            "--exclude",
+            "gold_gt*",
+            "--fail-fast",
+        ],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
@@ -166,20 +188,28 @@ def run_dbt_silver(
     return {"stage": "silver", "batch_id": batch_id, "status": "ok"}
 
 
-def _query_dremio_row_count(
+def _query_dremio_tables_row_count(
     session: requests.Session,
     base_url: str,
     schema: str,
-    table: str,
+    tables: List[str],
     catalog: str = "hive",
+    poll_timeout: float = 120.0,
 ) -> int:
-    """Truy vấn COUNT(*) của một bảng qua Dremio REST API SQL."""
-    sql = f'SELECT COUNT(*) AS cnt FROM "{catalog}"."{schema}"."{table}"'
+    """Truy vấn tổng COUNT(*) của danh sách bảng cùng schema trong 1 job SQL qua Dremio REST API."""
+    if not tables:
+        return 0
+    subqueries = "\n    UNION ALL\n    ".join(
+        f'SELECT COUNT(*) AS cnt FROM "{catalog}"."{schema}"."{tbl}"'
+        for tbl in tables
+    )
+    sql = f"SELECT SUM(cnt) AS cnt FROM (\n    {subqueries}\n) AS t"
     resp = session.post(f"{base_url}/api/v3/sql", json={"sql": sql}, timeout=60)
     resp.raise_for_status()
     job_id = resp.json()["id"]
 
-    for _ in range(120):
+    deadline = time.time() + poll_timeout
+    while time.time() < deadline:
         status_resp = session.get(f"{base_url}/api/v3/job/{job_id}", timeout=30)
         status_resp.raise_for_status()
         state = status_resp.json().get("jobState")
@@ -187,19 +217,21 @@ def _query_dremio_row_count(
             res_resp = session.get(f"{base_url}/api/v3/job/{job_id}/results?offset=0&limit=1", timeout=30)
             res_resp.raise_for_status()
             rows = res_resp.json().get("rows", [])
-            return int(rows[0]["cnt"]) if rows else 0
+            if not rows or rows[0].get("cnt") is None:
+                return 0
+            return int(rows[0]["cnt"])
         if state in ("FAILED", "CANCELED", "CANCELLED"):
-            raise RuntimeError(f"Dremio job {job_id} thất bại khi đếm {schema}.{table}: {status_resp.text}")
-        import time
-        time.sleep(1)
+            raise RuntimeError(f"Dremio job {job_id} thất bại khi đếm tầng {schema}: {status_resp.text}")
+        time.sleep(0.25)
 
-    raise TimeoutError(f"Quá thời gian chờ Dremio đếm dòng bảng {schema}.{table}")
+    raise TimeoutError(f"Quá thời gian chờ Dremio đếm dòng tầng {schema} ({poll_timeout:.0f}s)")
 
 
 def compute_rows_out() -> int:
     """
     Tính rows_out theo Design Orchestration & Design Build (B-504):
     Tổng số dòng của tất cả bảng Silver (11 bảng) và bảng Gold (16 bảng).
+    Gom thành 2 câu SQL (1 câu Silver + 1 câu Gold) để tránh 27 lần poll REST API lẻ.
     """
     host = os.getenv("DREMIO_HOST", "dremio")
     port = os.getenv("DREMIO_PORT", "9047")
@@ -219,12 +251,9 @@ def compute_rows_out() -> int:
     token = login_resp.json()["token"]
     session.headers.update({"Authorization": f"_dremio{token}"})
 
-    total = 0
-    for tbl in SILVER_TABLES:
-        total += _query_dremio_row_count(session, base_url, "silver", tbl)
-    for tbl in GOLD_TABLES:
-        total += _query_dremio_row_count(session, base_url, "gold", tbl)
-    return total
+    silver_total = _query_dremio_tables_row_count(session, base_url, "silver", SILVER_TABLES)
+    gold_total = _query_dremio_tables_row_count(session, base_url, "gold", GOLD_TABLES)
+    return silver_total + gold_total
 
 
 def run_dbt_gold(
@@ -262,15 +291,9 @@ def run_dbt_gold(
         project_dir=project_dir,
         profiles_dir=profiles_dir,
     )
-    # Chặng 3: KPIs (sau đó Chặng 4 chạy trọn bộ kiểm thử liên bảng Gold GT-01..GT-15)
+    # Chặng 3 (R243): Dựng 8 bảng KPI và chạy trọn bộ kiểm thử liên bảng Gold GT-01..GT-15 trong 1 lệnh
     _run_dbt_cli(
-        ["build", "--select", *GOLD_KPIS, "--indirect-selection", "empty", "--fail-fast"],
-        batch_id=batch_id,
-        project_dir=project_dir,
-        profiles_dir=profiles_dir,
-    )
-    _run_dbt_cli(
-        ["test", "--select", "gold_gt*", "--fail-fast"],
+        ["build", "--select", *GOLD_KPIS, "gold_gt*", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,

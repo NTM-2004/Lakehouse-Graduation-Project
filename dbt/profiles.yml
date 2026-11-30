@@ -15,3 +15,4 @@ lakehouse:
       datalake: hive             # Tên nguồn Hive Metastore đăng ký trên Dremio
       database: hive
       schema: silver             # Schema mặc định
+      threads: 2                 # Chạy song song 2 luồng (điểm tối ưu giữa tốc độ và trần RAM Dremio R137)

@@ -50,14 +50,16 @@ def kill_stale_spark_processes(
     """
     Dừng mọi tiến trình Spark còn sót trước khi chạy hoặc thử lại (T-02).
     Giúp tránh xung đột bộ nhớ (giới hạn 2GB của container spark) và khóa tệp.
+    Chỉ chờ wait_seconds khi thực sự phát hiện và dừng tiến trình sót (pkill trả mã 0).
     """
     kill_cmd = [
-        "bash",
-        "-lc",
-        "pkill -9 -f 'org.apache.spark.deploy.SparkSubmit|bronze_csv.py|bronze_marketing.py|bronze_clickstream.py|gatekeeper.py' || true",
+        "pkill",
+        "-9",
+        "-f",
+        "org.apache.spark.deploy.SparkSubmit|bronze_csv.py|bronze_marketing.py|bronze_clickstream.py|gatekeeper.py",
     ]
-    _exec_in_spark_container(kill_cmd, container_name=container_name)
-    if wait_seconds > 0:
+    res = _exec_in_spark_container(kill_cmd, container_name=container_name)
+    if res.returncode == 0 and wait_seconds > 0:
         time.sleep(wait_seconds)
 
 

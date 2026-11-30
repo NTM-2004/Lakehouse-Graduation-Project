@@ -10,6 +10,7 @@ Tham chiếu:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 from typing import Any, Dict, List
@@ -84,7 +85,7 @@ def _run_dremio_sql(session: requests.Session, sql: str, poll_timeout: int = 180
                 f"[DREMIO SQL LỖI] Job {job_id} ({state}) cho lệnh: {sql}\n"
                 f"Chi tiết: {payload.get('errorMessage', status_resp.text)}"
             )
-        time.sleep(1.5)
+        time.sleep(0.3)
 
     raise TimeoutError(f"[DREMIO TIMEOUT] Quá {poll_timeout}s chờ lệnh SQL: {sql}")
 
@@ -120,17 +121,24 @@ def refresh_gold_metadata(
     session: requests.Session,
     tables: List[str] = GOLD_TABLES,
     catalog: str = DREMIO_CATALOG,
+    max_workers: int = 4,
 ) -> List[str]:
     """
     Việc thứ nhất (Design Serving): Làm mới siêu dữ liệu các bảng Gold
     để Dremio thấy snapshot Iceberg mới. Không làm mới Silver, Bronze.
+    Chạy song song nhẹ (mặc định 4 luồng) vì ALTER PDS chỉ cập nhật con trỏ metadata.
     """
-    refreshed: List[str] = []
-    for table in tables:
+    if not tables:
+        return []
+
+    def _refresh_one(table: str) -> str:
         sql = f'ALTER PDS "{catalog}"."gold"."{table}" REFRESH METADATA FORCE UPDATE'
         _run_dremio_sql(session, sql)
-        refreshed.append(f"{catalog}.gold.{table}")
-    return refreshed
+        return f"{catalog}.gold.{table}"
+
+    worker_count = max(1, min(max_workers, len(tables)))
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        return list(executor.map(_refresh_one, tables))
 
 
 def refresh_gold_reflections(

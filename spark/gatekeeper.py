@@ -32,19 +32,20 @@ if PROJECT_ROOT not in sys.path:
 
 from spark.bronze_common import BATCH_BULK, VALID_BATCHES, get_spark_session
 
-# Danh sách đủ 11 bảng Bronze: (bronze_table, counts_csv_key, source_kind, relative_file_name)
-BRONZE_TABLE_SPECS: List[Tuple[str, str, str, str]] = [
-    ("orders", "orders", "csv", "olist_orders_dataset.csv"),
-    ("order_items", "order_items", "csv", "olist_order_items_dataset.csv"),
-    ("order_payments", "order_payments", "csv", "olist_order_payments_dataset.csv"),
-    ("order_reviews", "order_reviews", "csv", "olist_order_reviews_dataset.csv"),
-    ("customers", "customers", "csv", "olist_customers_dataset.csv"),
-    ("products", "products", "csv", "olist_products_dataset.csv"),
-    ("sellers", "sellers", "csv", "olist_sellers_dataset.csv"),
-    ("product_category_translation", "product_category_translation", "csv", "product_category_name_translation.csv"),
-    ("geolocation", "geolocation", "csv", "olist_geolocation_dataset.csv"),
-    ("marketing_leads", "marketing_leads", "jsonl", "marketing_leads.jsonl"),
-    ("clickstream_events", "clickstream", "text", "access_log.txt"),
+# Danh sách đủ 11 bảng Bronze: (bronze_table, counts_csv_key, source_kind, relative_file_name, multiline)
+# Chỉ bật multiLine=true cho order_reviews (3.852 bình luận nhiều dòng), nhất quán với bronze_csv.py.
+BRONZE_TABLE_SPECS: List[Tuple[str, str, str, str, bool]] = [
+    ("orders", "orders", "csv", "olist_orders_dataset.csv", False),
+    ("order_items", "order_items", "csv", "olist_order_items_dataset.csv", False),
+    ("order_payments", "order_payments", "csv", "olist_order_payments_dataset.csv", False),
+    ("order_reviews", "order_reviews", "csv", "olist_order_reviews_dataset.csv", True),
+    ("customers", "customers", "csv", "olist_customers_dataset.csv", False),
+    ("products", "products", "csv", "olist_products_dataset.csv", False),
+    ("sellers", "sellers", "csv", "olist_sellers_dataset.csv", False),
+    ("product_category_translation", "product_category_translation", "csv", "product_category_name_translation.csv", False),
+    ("geolocation", "geolocation", "csv", "olist_geolocation_dataset.csv", False),
+    ("marketing_leads", "marketing_leads", "jsonl", "marketing_leads.jsonl", False),
+    ("clickstream_events", "clickstream", "text", "access_log.txt", False),
 ]
 
 
@@ -92,19 +93,19 @@ def _path_exists(spark: SparkSession, path: str) -> bool:
     return bool(fs.exists(jpath))
 
 
-def _count_raw_rows(spark: SparkSession, path: str, source_kind: str) -> int:
+def _count_raw_rows(spark: SparkSession, path: str, source_kind: str, multiline: bool = False) -> int:
     if not _path_exists(spark, path):
         return 0
     if source_kind == "csv":
-        df = (
+        reader = (
             spark.read.option("header", "true")
-            .option("multiLine", "true")
             .option("quote", '"')
             .option("escape", '"')
             .option("encoding", "UTF-8")
-            .csv(path)
         )
-        return df.count()
+        if multiline:
+            reader = reader.option("multiLine", "true")
+        return reader.csv(path).count()
     return spark.read.text(path).count()
 
 
@@ -136,13 +137,13 @@ def run_gatekeeper(
     all_passed = True
 
     print(f"=== GATEKEEPER: ĐỐI SOÁT BATCH '{batch_id}' ===")
-    for bronze_table, csv_key, source_kind, filename in BRONZE_TABLE_SPECS:
+    for bronze_table, csv_key, source_kind, filename, multiline in BRONZE_TABLE_SPECS:
         expected_rows = expected_map.get(csv_key)
         if expected_rows is None:
             raise KeyError(f"Thiếu khóa '{csv_key}' trong {csv_path}")
 
         raw_path = _raw_path_for_table(raw_base_dir, source_kind, batch_id, filename)
-        raw_rows = _count_raw_rows(spark, raw_path, source_kind)
+        raw_rows = _count_raw_rows(spark, raw_path, source_kind, multiline=multiline)
         bronze_rows = _count_bronze_rows(spark, bronze_table, batch_id)
 
         # Với bảng tĩnh ở batch tăng trưởng (expected = 0), bronze_rows phải = 0

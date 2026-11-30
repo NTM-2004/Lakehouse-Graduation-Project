@@ -137,7 +137,12 @@ def load_bronze_clickstream(
     # Ghi đè vào partition của batch hiện tại
     write_bronze_iceberg(bronze_df, table_name=target_table, partition_col="batch_id")
 
-    row_count = bronze_df.count()
+    # Đếm trực tiếp từ partition Iceberg vừa ghi để tránh đọc & chạy lại regex lần 2 trên Raw
+    row_count = (
+        spark.table(f"hive.bronze.{target_table}")
+        .filter(col("batch_id") == batch_id)
+        .count()
+    )
     print(f"[THÀNH CÔNG] Đã nạp {row_count:,} dòng vào hive.bronze.{target_table} (batch: {batch_id})")
     return row_count
 

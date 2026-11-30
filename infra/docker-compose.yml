@@ -247,6 +247,7 @@ services:
       DREMIO_ADMIN_PASSWORD: ${DREMIO_ADMIN_PASSWORD:?Thiếu DREMIO_ADMIN_PASSWORD trong .env}
       DREMIO_HOST: ${DREMIO_HOST:-dremio}
       DREMIO_FLIGHT_PORT: ${DREMIO_FLIGHT_PORT:-32010}
+      DBT_TARGET_PATH: ${DBT_TARGET_PATH:-/tmp/dbt_target}
     volumes:
       - ../airflow/dags:/opt/airflow/dags
       - ../dbt:/opt/airflow/dbt
