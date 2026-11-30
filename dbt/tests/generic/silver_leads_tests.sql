@@ -115,7 +115,7 @@
     CROSS JOIN expected_cnt e
     WHERE a.actual_count != e.expected_count
   {% else %}
-    SELECT 1 AS dummy WHERE 1 = 0
+    SELECT 1 AS dummy FROM (VALUES (1)) AS _empty(x) WHERE 1 = 0
   {% endif %}
 {% endtest %}
 
@@ -130,6 +130,6 @@
     HAVING COUNT(*) != 8000
         OR SUM(CASE WHEN has_deal THEN 1 ELSE 0 END) != 792
   {% else %}
-    SELECT 1 AS dummy WHERE 1 = 0
+    SELECT 1 AS dummy FROM (VALUES (1)) AS _empty(x) WHERE 1 = 0
   {% endif %}
 {% endtest %}

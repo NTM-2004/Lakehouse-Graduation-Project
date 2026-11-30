@@ -95,7 +95,7 @@
     WHERE oc.actual_orphans > 0
       AND oc.actual_orphans <= ex.expected_orphans
   {% else %}
-    SELECT 1 AS dummy WHERE 1 = 0
+    SELECT 1 AS dummy FROM (VALUES (1)) AS _empty(x) WHERE 1 = 0
   {% endif %}
 {% endtest %}
 
@@ -170,6 +170,6 @@
       ON e.sub_code = a.sub_code
     WHERE COALESCE(a.actual_count, -1) != e.expected_count
   {% else %}
-    SELECT 1 AS dummy WHERE 1 = 0
+    SELECT 1 AS dummy FROM (VALUES (1)) AS _empty(x) WHERE 1 = 0
   {% endif %}
 {% endtest %}

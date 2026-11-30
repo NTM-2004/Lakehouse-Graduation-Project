@@ -114,6 +114,7 @@ def _run_dbt_cli(
     cmd = [
         DBT_BIN,
         *subcommand,
+        "--no-partial-parse",
         "--project-dir",
         project_dir,
         "--profiles-dir",
@@ -154,8 +155,10 @@ def run_dbt_silver(
         )
 
     _run_dbt_cli(["seed"], batch_id=batch_id, project_dir=project_dir, profiles_dir=profiles_dir)
+    # Loại trừ gold_gt* khỏi bước Silver vì một số test Gold (vd: gold_gt04, gt05, gt07, gt08)
+    # tham chiếu cả bảng Silver lẫn Gold; chúng sẽ chạy ở bước run_dbt_gold sau khi Gold được dựng.
     _run_dbt_cli(
-        ["build", "--select", "path:models/silver", "--fail-fast"],
+        ["build", "--select", "path:models/silver", "--exclude", "gold_gt*", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
@@ -200,8 +203,10 @@ def compute_rows_out() -> int:
     """
     host = os.getenv("DREMIO_HOST", "dremio")
     port = os.getenv("DREMIO_PORT", "9047")
-    user = os.getenv("DREMIO_ADMIN_USER", "admin")
-    password = os.getenv("DREMIO_ADMIN_PASSWORD", "admin12345")
+    user = os.getenv("DREMIO_ADMIN_USER", "").strip()
+    password = os.getenv("DREMIO_ADMIN_PASSWORD", "").strip()
+    if not user or not password:
+        raise RuntimeError("Thiếu biến môi trường DREMIO_ADMIN_USER hoặc DREMIO_ADMIN_PASSWORD.")
     base_url = f"http://{host}:{port}"
 
     session = requests.Session()
@@ -243,29 +248,29 @@ def run_dbt_gold(
             failed_model=target,
         )
 
-    # Chặng 1: Dimensions
+    # Chặng 1: Dimensions (dùng --indirect-selection empty để tránh kéo singular test liên bảng trước khi dựng KPI)
     _run_dbt_cli(
-        ["build", "--select", *GOLD_DIMENSIONS, "--fail-fast"],
+        ["build", "--select", *GOLD_DIMENSIONS, "--indirect-selection", "empty", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
     )
-    # Chặng 2: Facts
+    # Chặng 2: Facts (dùng --indirect-selection empty để tránh kéo gold_gt01/gt11/gt12 đọc KPI ở Chặng 3)
     _run_dbt_cli(
-        ["build", "--select", *GOLD_FACTS, "--fail-fast"],
+        ["build", "--select", *GOLD_FACTS, "--indirect-selection", "empty", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
     )
-    # Chặng 3: KPIs + Kiểm thử liên bảng Gold (GT-01..GT-15)
+    # Chặng 3: KPIs (sau đó Chặng 4 chạy trọn bộ kiểm thử liên bảng Gold GT-01..GT-15)
     _run_dbt_cli(
-        ["build", "--select", *GOLD_KPIS, "--fail-fast"],
+        ["build", "--select", *GOLD_KPIS, "--indirect-selection", "empty", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
     )
     _run_dbt_cli(
-        ["test", "--select", "path:tests/gold_gt*", "--fail-fast"],
+        ["test", "--select", "gold_gt*", "--fail-fast"],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
