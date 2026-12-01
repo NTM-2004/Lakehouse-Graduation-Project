@@ -6,15 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/leads_rejects.sql - Bảng reject mức 1 cho silver.leads (B-318)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.leads)
-
-  Quy tắc:
-  - Dòng JSON lỗi cú pháp (is_parsed = false) KHÔNG vào bảng reject (giữ ở Bronze, kiểm thử error F09).
-  - Các dòng is_parsed = true nhưng thiếu hoặc không ép được cột bắt buộc mức 1
-    (mql_id, first_contact_date, landing_page_id) chuyển vào silver.leads_rejects.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason.
+  B-318 | Mẫu: M-03 | Owner: Hoàng | Reviewer: Kiên
+  Bảng reject mức 1 của leads: dòng is_parsed=true nhưng thiếu/hỏng mql_id, first_contact_date hoặc landing_page_id (JSON lỗi cú pháp giữ ở Bronze).
 #}
 
 WITH parsed_bronze AS (

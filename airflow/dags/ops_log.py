@@ -1,20 +1,6 @@
 """
-airflow/dags/ops_log.py - Thư viện ghi và đọc Nhật ký vận hành (B-501)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Orchestration: Mục IV (Nhật ký vận hành - bảng ops_batch_run), Mục VI (Quyết định thiết kế)
-- Design Build: B-501
-- Requirement v3: F12
-
-Bảng ops_batch_run lưu trong Airflow Metadata DB (PostgreSQL):
-  run_id        VARCHAR(255) PRIMARY KEY
-  batch_id      VARCHAR(64)  NOT NULL
-  status        VARCHAR(32)  NOT NULL ('thành công' hoặc 'lỗi')
-  failed_model  VARCHAR(255) NULL
-  rows_in       BIGINT       NULL
-  rows_out      BIGINT       NULL
-  started_at    TIMESTAMPTZ  NOT NULL
-  ended_at      TIMESTAMPTZ  NOT NULL
+B-501 | Ghi và đọc bảng nhật ký vận hành ops_batch_run (F12) trong Airflow Metadata DB (PostgreSQL).
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -122,9 +108,7 @@ def record_batch_run(
     started_at: Optional[Any] = None,
     ended_at: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """
-    Ghi một dòng Nhật ký vận hành (F12) vào bảng ops_batch_run.
-    """
+    """Ghi hoặc cập nhật (upsert) 1 bản ghi lượt chạy vào ops_batch_run."""
     if status not in (STATUS_SUCCESS, STATUS_FAILED):
         raise ValueError(
             f"Trạng thái không hợp lệ: {status!r}. Chỉ chấp nhận '{STATUS_SUCCESS}' hoặc '{STATUS_FAILED}'."
@@ -151,10 +135,7 @@ def record_batch_run(
 
 
 def get_latest_batch_status(batch_id: str) -> Optional[Dict[str, Any]]:
-    """
-    Lấy bản ghi lượt chạy gần nhất của batch_id trong ops_batch_run.
-    Trả về None nếu batch chưa từng được chạy.
-    """
+    """Lấy bản ghi lượt chạy gần nhất của batch_id (hoặc None nếu chưa chạy)."""
     ensure_ops_table()
     query = """
         SELECT run_id, batch_id, status, failed_model, rows_in, rows_out, started_at, ended_at

@@ -1,13 +1,6 @@
 """
-reference/reference_main.py - Tổng hợp giá trị tham chiếu từ Raw thành reference/reference_values.csv (B-436)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Tham chiếu:
-- Design Deployment (Mục III: Giá trị tham chiếu)
-- Design Build v1.2 (B-436)
-
-Cách dùng:
-    python reference/reference_main.py --raw-root raw --output reference/reference_values.csv
-    python reference/reference_main.py --raw-root raw --uc uc03
+B-436 | Điểm vào tổng hợp giá trị tham chiếu UC-01..UC-04 trực tiếp từ tầng Raw ra reference/reference_values.csv.
+Owner: Hoàng | Reviewer: Minh
 """
 
 import argparse

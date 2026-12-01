@@ -1,13 +1,6 @@
 {#
-  dbt/models/gold/fact_session.sql - Bảng Fact Gold cho Clickstream Session (B-408)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-05
-  Tham chiếu:
-  - Design Gold v2 (Mục III: gold.fact_session; Mục VII: Phiên mang đơn, Phiên không gắn khách, Phân vùng và batch_id)
-  - dbt/schema_contract.yml (gold_tables.fact_session - 11 cột)
-
-  Grain: 1 dòng = 1 phiên duyệt web (session_id), gom trên toàn bảng silver.clickstream_events.
-  Khóa chính: session_id. Không có batch_id vì một phiên có thể trải qua hai batch.
+  B-408 | Mẫu: M-05 | Owner: Minh | Reviewer: Hoàng
+  Fact phiên Clickstream: 1 dòng = 1 session_id gom toàn bảng (không có batch_id vì 1 phiên có thể trải qua 2 batch).
 #}
 
 {{

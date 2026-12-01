@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/sellers.yml - Kiểm thử cho silver.sellers (B-305)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/sellers.yml - Kiểm thử cho silver.sellers (B-305) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

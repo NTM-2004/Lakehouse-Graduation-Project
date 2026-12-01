@@ -1,10 +1,6 @@
 {#
-  dbt/tests/generic/silver_leads_tests.sql - Các kiểm thử generic chuyên biệt cho Silver Marketing (B-318)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Tham chiếu:
-  - Design Bronze, Silver v2: Mục I (Mốc sau ngày chốt, Kiểm thử chung), Mục IV (silver.leads)
-  - Requirement v3: F08, F09
-  - Đồng bộ mẫu triển khai với dbt/tests/generic/silver_clickstream_tests.sql (Minh)
+  B-318 | Owner: Hoàng | Reviewer: Kiên
+  Các kiểm thử generic cho tầng Silver Marketing (is_parsed, cutoff, đối chiếu số lượng, phát lại Bronze và AN-13).
 #}
 
 {% test leads_bronze_no_unparsed(model) %}
@@ -65,11 +61,7 @@
 
 
 {% test leads_bronze_replay_guardrail(model) %}
-  {#
-    Hàng rào phát lại ở Bronze (mức error):
-    Mỗi mql_id có tối đa 2 dòng ở Bronze; nếu có 2 dòng thì dòng bulk (batch_seq = 0)
-    chưa có deal và dòng ở batch sau phải có deal.
-  #}
+  {# Hàng rào phát lại ở Bronze (mức error): Mỗi mql_id có tối đa 2 dòng ở Bronze; nếu có 2 dòng thì dòng bulk (batch_seq = 0) chưa có deal và dòng ở batch sau phải có deal. #}
   WITH grouped AS (
     SELECT
       src.mql_id,

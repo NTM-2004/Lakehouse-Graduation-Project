@@ -1,17 +1,7 @@
 """
-reference/compare_engines.py - So khớp kết quả Q1 đến Q5 giữa Spark và Dremio (B-702)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Design Serving: Mục II (So khớp với Spark; Tiêu chí hòa của Q2)
-- Design Build: B-702
-- Requirement v3: F13
-
-Quy tắc bắt buộc:
-- Chạy cùng 5 truy vấn chuẩn Q1..Q5 (từ B-701) trên Spark và Dremio với cùng bảng Gold.
-- Q1, Q3, Q4, Q5: so khớp theo khóa lát cắt (không phụ thuộc thứ tự dòng trả về), số dòng bằng nhau,
-  từng giá trị bằng nhau, tỷ lệ/trung bình làm tròn đến 4 chữ số thập phân (RATE_DECIMALS = 4).
-- Q2: so theo thứ tự xếp hạng Top 20 với tiêu chí hòa (doanh thu giảm dần, hòa thì seller_id tăng dần).
-- Không viết cứng thông tin đăng nhập; đọc từ biến môi trường thông qua streamlit/dremio_client.py.
+B-702 | So khớp kết quả 5 truy vấn chuẩn Q1..Q5 giữa Spark và Dremio trên cùng tầng Gold (F13):
+Q1/Q3/Q4/Q5 so theo khóa lát cắt (làm tròn 4 chữ số thập phân), Q2 so Top 20 theo tiêu chí hòa.
+Owner: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations

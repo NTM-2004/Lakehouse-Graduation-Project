@@ -1,14 +1,6 @@
 {#
-  dbt/models/gold/kpi_sales_state_month.sql - Bảng KPI UC-01 theo bang và tháng mua (B-410)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-01; Mẫu nhỏ; Hiệu năng truy vấn Q1)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-01; Mục VI: Truy vấn Q1)
-  - dbt/schema_contract.yml (gold_tables.kpi_sales_state_month - 10 cột)
-
-  Lát cắt: (customer_state, year_month) - chỉ giữ cặp bang và tháng có ít nhất một đơn.
-  Cờ mẫu nhỏ: nhóm dưới 30 đơn hợp lệ (n_obs = n_valid_orders).
+  B-410 | Mẫu: M-06 | Owner: Kiên | Reviewer: Minh
+  KPI doanh thu UC-01 theo (customer_state, year_month) cho cặp có đơn; mẫu nhỏ < 30 đơn hợp lệ.
 #}
 
 {{

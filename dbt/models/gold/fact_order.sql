@@ -1,14 +1,6 @@
 {#
-  dbt/models/gold/fact_order.sql - Bảng Fact đơn hàng Olist (B-405)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-05
-  Tham chiếu:
-  - Requirement v3 (Quy ước chung: Đơn hợp lệ, Đơn hủy, Đơn đã giao, Đơn quá hạn chưa giao, Đánh giá)
-  - Design Gold v2 (Mục III: gold.fact_order; Mục IV: Xử lý cờ D1, D2, D4, R2, AN-04, AN-16; Mục VII: Hòa khi chọn đánh giá, Đơn đã giao)
-  - dbt/schema_contract.yml (gold_tables.fact_order - 15 cột)
-
-  Grain: 1 dòng = 1 đơn hàng (order_id), giữ mọi trạng thái trong phạm vi (kể cả đơn AN-04 không có dòng hàng).
-  Ghi chú Dremio 25.0: review_score dùng kiểu INTEGER (Dremio không có kiểu TINYINT, đồng bộ với silver.order_reviews).
+  B-405 | Mẫu: M-05 | Owner: Kiên | Reviewer: Minh
+  Fact đơn hàng: 1 dòng = 1 order_id (gồm cả đơn không có dòng hàng), tổng hợp doanh thu, giao hàng, đánh giá và loại cờ D1/D2/D4 khỏi đơn đã giao.
 #}
 
 {{

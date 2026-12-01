@@ -1,30 +1,7 @@
 """
-raw_prep/marketing_to_raw.py - Chuyển Marketing Funnel CSV sang JSON Lines lồng và chia 4 batch (B-103)
-Tác giả phụ trách: Hoàng
-Reviewer: Kiên (theo phân công Design Build v1.2)
-Mẫu triển khai: M-08
-Tham chiếu:
-- Requirement v3 (F01, F02)
-- Data Analyze v2 (mục 2.a, 2.b, 2.c)
-- Design Bronze, Silver v2 (Mục III: Nguồn json bronze.marketing_leads)
-- Design Build v1.2 (B-103)
-
-Mục đích:
-- Đọc 2 tệp CSV nguồn:
-  + olist_marketing_qualified_leads_dataset.csv (8.000 lead)
-  + olist_closed_deals_dataset.csv (842 deal)
-- Chuyển thành JSON Lines lồng (1 dòng = 1 lead; deal nếu có lồng trong khóa "deal";
-  giá trị thiếu -> khóa vắng mặt, không ghi null; mọi giá trị đơn là chuỗi).
-- Chia vào 4 batch theo thời điểm sự kiện:
-  + bulk_2016-09_2018-05 (<= 2018-05-31 23:59:59): 8.000 dòng (665 có deal)
-  + 2018-06 (2018-06-01 -> 2018-06-30 23:59:59): 57 dòng phát lại kèm deal
-  + 2018-07 (2018-07-01 -> 2018-07-31 23:59:59): 37 dòng phát lại kèm deal
-  + 2018-08 (2018-08-01 -> 2018-08-31 23:59:59): 33 dòng phát lại kèm deal
-- Ghi 50 deal chốt sau ngày chốt (won_date > 2018-08-31 23:59:59) vào thư mục riêng
-  raw/marketing_funnel/_excluded/excluded_deals.jsonl (không ghi _SUCCESS; Loader/Airflow bỏ qua)
-  để đối soát 792 + 50 = 842 deal nguồn từ trong hệ thống (F02).
-- Ghi tệp tín hiệu _SUCCESS kèm mã toàn vẹn SHA-256 cho từng batch qua raw_common.py (B-101).
-- Hỗ trợ cờ --verify đối soát với raw_prep/batch_row_counts.csv (B-108) và tiêu chí F02.
+B-103 | Mẫu: M-08 | Đọc 2 tệp CSV Marketing (leads + deals) -> gộp thành JSONL lồng
+-> chia 4 batch vào raw/marketing_funnel/ và tách deal sau ngày chốt vào _excluded/.
+Owner: Hoàng | Reviewer: Kiên
 """
 
 import os
@@ -35,7 +12,6 @@ import shutil
 import argparse
 from typing import Dict, List, Set, Tuple
 
-# Thêm thư mục gốc vào sys.path để import raw_common
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -85,15 +61,7 @@ def _normalize_ts_for_batch(ts_str: str) -> str:
 
 
 def verify_existing_raw(output_dir: str, input_dir: str = None) -> bool:
-    """
-    Đối soát dữ liệu Raw Marketing đã tạo với:
-    1) raw_prep/batch_row_counts.csv (B-108): số dòng từng batch, tổng dòng, distinct_keys, excluded
-    2) Tiêu chí F01/F02:
-       - Tệp _SUCCESS tồn tại ở cả 4 batch
-       - Không có mốc thời gian nào (first_contact_date, won_date) vượt quá ngày chốt 2018-08-31
-       - Mọi deal trong batch và _excluded/ đều gắn với một lead hợp lệ
-       - Tổng deal trong phạm vi (792) + deal bị loại ở _excluded/ (50) = 842
-    """
+    """Đối soát dữ liệu Raw Marketing với bảng chuẩn B-108 và quy tắc F01/F02."""
     print("=== ĐỐI SOÁT DỮ LIỆU RAW MARKETING (--verify) ===")
     actual_counts: Dict[str, int] = {}
     all_mql_ids: Set[str] = set()
@@ -249,10 +217,7 @@ def process_marketing(
     verify: bool = True,
     clean: bool = True,
 ) -> bool:
-    """
-    Đọc 2 tệp CSV Marketing, chuyển sang JSONL lồng, chia 4 batch + thư mục _excluded/,
-    ghi _SUCCESS kèm SHA-256 và đối soát với B-108.
-    """
+    """Đọc 2 tệp CSV Marketing, chuyển sang JSONL lồng và chia 4 batch + _excluded/."""
     print("=== BẮT ĐẦU CHUYỂN MARKETING FUNNEL SANG JSONL & CHIA 4 BATCH ===")
     print(f"Nguồn dữ liệu: {input_dir}")
     print(f"Đích lưu trữ:   {output_dir}")
@@ -273,7 +238,7 @@ def process_marketing(
     def make_lead_record(mql_id: str) -> Dict[str, object]:
         return dict(_compact(leads_by_id[mql_id]))
 
-    # 1. Xếp lead vào batch theo first_contact_date
+    # Xếp lead vào batch theo first_contact_date
     for mql_id, row in leads_by_id.items():
         b = get_batch_id_by_event_timestamp(_normalize_ts_for_batch(row["first_contact_date"]))
         if b is None:
@@ -281,7 +246,7 @@ def process_marketing(
             continue
         batch_records[b][mql_id] = make_lead_record(mql_id)
 
-    # 2. Xếp deal vào batch theo won_date (hoặc _excluded/ nếu sau ngày chốt)
+    # Xếp deal vào batch theo won_date; deal sau ngày chốt ghi riêng vào _excluded/ để đối soát 792 + 50 = 842
     seen_deals: Set[str] = set()
     for d in deals_rows:
         mql_id = d["mql_id"].strip()
@@ -296,15 +261,15 @@ def process_marketing(
 
         b = get_batch_id_by_event_timestamp(_normalize_ts_for_batch(d["won_date"]))
         if b is None:
-            # Sau ngày chốt (31/08/2018): ghi vào _excluded/ để đối soát 792 + 50 = 842 (F02)
             excluded_deals.append(_compact(d))
             continue
 
+        # Nếu deal chốt ở batch sau batch tạo lead, ghi phát lại cả bản ghi lead kèm object deal (bỏ mql_id trùng)
         rec = batch_records[b].get(mql_id) or make_lead_record(mql_id)
         rec["deal"] = _compact({k: v for k, v in d.items() if k != "mql_id"})
         batch_records[b][mql_id] = rec
 
-    # 3. Ghi ra thư mục tạm trước khi chuyển vào output_dir (tránh để batch dở)
+    # Ghi ra thư mục tạm trước để tránh để lại batch dở nếu có lỗi
     temp_out_dir = os.path.join(PROJECT_ROOT, "raw_prep", "_staging_marketing")
     if os.path.exists(temp_out_dir):
         shutil.rmtree(temp_out_dir)
@@ -325,7 +290,6 @@ def process_marketing(
             for rec in excluded_deals:
                 f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n")
 
-        # Làm sạch thư mục đích nếu clean=True
         if clean and os.path.exists(output_dir):
             print(f"Đang làm sạch thư mục đích: {output_dir}")
             for item in os.listdir(output_dir):
@@ -339,7 +303,6 @@ def process_marketing(
 
         os.makedirs(output_dir, exist_ok=True)
 
-        # Di chuyển 4 batch vào output_dir và tạo _SUCCESS kèm SHA-256
         for b in BATCH_NAMES:
             target_batch_dir = os.path.join(output_dir, b)
             os.makedirs(target_batch_dir, exist_ok=True)
@@ -352,7 +315,7 @@ def process_marketing(
             n_deals = sum(1 for r in batch_records[b].values() if "deal" in r)
             print(f"Đã ghi {b}/{OUT_FILE} ({n_rows:,} dòng, {n_deals:,} deal) & _SUCCESS (SHA256={sha[:16]}...)")
 
-        # Di chuyển _excluded/ (không ghi _SUCCESS)
+        # Thư mục _excluded/ không ghi _SUCCESS để loader/Airflow bỏ qua
         target_excl_dir = os.path.join(output_dir, EXCLUDED_DIR_NAME)
         os.makedirs(target_excl_dir, exist_ok=True)
         dst_excl_path = os.path.join(target_excl_dir, EXCLUDED_FILE)

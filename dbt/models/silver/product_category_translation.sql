@@ -6,17 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/product_category_translation.sql - Mô hình Silver bảng dịch danh mục sản phẩm (B-301)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Cột bắt buộc mức 1; Mục IV: silver.product_category_translation)
-  - dbt/schema_contract.yml (silver_tables.product_category_translation - 4 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.product_category_translation (ký tự BOM đã được loại bỏ ở bước B-202).
-  2. Chuẩn hóa chuỗi (TRIM, chuỗi rỗng thành NULL) và tách lỗi mức 1 (thiếu product_category_name).
-  3. Không bổ sung bản dịch thiếu; kiểm thử AN-10 đếm số danh mục thiếu bản dịch ở mức warn.
+  B-301 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.product_category_translation -> chuẩn hóa chuỗi và lọc lỗi mức 1 (thiếu product_category_name).
 #}
 
 WITH bronze_src AS (

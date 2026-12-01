@@ -6,20 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/leads.sql - Mô hình Silver cho Marketing Funnel đã duỗi phẳng (B-318)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục IV: silver.leads; Bảng tra cờ; Cột bắt buộc mức 1)
-  - dbt/schema_contract.yml (silver_tables.leads - 21 cột)
-
-  Luồng xử lý:
-  1. Lọc is_parsed = true từ bronze_marketing.marketing_leads (dòng lỗi JSON giữ ở Bronze, kiểm thử error F09).
-  2. Tách lỗi mức 1 (thiếu/hỏng mql_id, first_contact_date, landing_page_id) bằng reject_rows macro
-     TRƯỚC KHI gọi latest_snapshot (theo quy tắc của latest_snapshot.sql).
-  3. Loại trùng theo mql_id, giữ bản chụp có batch_seq lớn nhất (127 lead phát lại kèm deal).
-  4. Duỗi phẳng nhóm deal, ép kiểu an toàn (safe_cast + cờ T1), chuẩn hóa 'unknown' cho cột phân loại,
-     gắn cờ C1 (WON_BEFORE_CONTACT) khi CAST(won_date AS DATE) < first_contact_date.
+  B-318 | Mẫu: M-03 | Owner: Hoàng | Reviewer: Kiên
+  Đọc bronze_marketing.marketing_leads (is_parsed=true) -> lọc lỗi mức 1 trước latest_snapshot theo mql_id,
+  duỗi phẳng struct deal, ép kiểu (T1), chuẩn hóa 'unknown' và gắn cờ C1 (chốt trước ngày liên hệ).
 #}
 
 WITH parsed_bronze AS (

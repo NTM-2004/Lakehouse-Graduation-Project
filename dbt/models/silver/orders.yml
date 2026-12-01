@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/orders.yml - Kiểm thử cho silver.orders (B-309)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/orders.yml - Kiểm thử cho silver.orders (B-309) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

@@ -1,15 +1,6 @@
 {#
-  dbt/models/gold/kpi_delivery_state_month.sql - Bảng KPI UC-02 theo bang và tháng mua (B-412)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-02; Mẫu nhỏ; Hiệu năng truy vấn Q3)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-02; Mục VI: Truy vấn Q3)
-  - dbt/schema_contract.yml (gold_tables.kpi_delivery_state_month - 23 cột)
-
-  Lát cắt: (customer_state, year_month) - chỉ giữ cặp bang và tháng có ít nhất một đơn.
-  Cờ mẫu nhỏ: nhóm dưới 30 đơn đã giao (n_obs = n_delivered).
-  Cờ nhóm giao trễ (is_small_gap_group): n_scored_on_time < 30 HOẶC n_scored_late < 30.
+  B-412 | Mẫu: M-06 | Owner: Kiên | Reviewer: Minh
+  KPI giao hàng UC-02 theo (customer_state, year_month) cho cặp có đơn; mẫu nhỏ khi < 30 đơn đã giao.
 #}
 
 {{

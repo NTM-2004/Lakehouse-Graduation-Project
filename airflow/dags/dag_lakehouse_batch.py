@@ -1,24 +1,8 @@
 """
-airflow/dags/dag_lakehouse_batch.py - DAG tổng điều phối Lakehouse theo batch (B-506)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Trạng thái giao diện: Tạm (T-01, T-02, T-04)
-Tham chiếu:
-- Design Orchestration: Mục II (DAG và tham số, Các bước của một lượt chạy, Quy tắc điều phối)
-- Design Build: B-506, Mục IV (Luồng chạy một batch)
-- Requirement v3: F04, F05, F11, F12
-
-Quy tắc bắt buộc:
-- Tên DAG: dag_lakehouse_batch
-- Kích hoạt thủ công (schedule=None), không lập lịch.
-- max_active_runs=1: tại một thời điểm chỉ một lượt chạy, lượt thêm xếp hàng chờ.
-- Tham số 'batch': một tên batch hợp lệ hoặc 'tất cả' (mở thành 4 lượt nối tiếp theo batch_seq,
-  dừng ở lượt lỗi đầu tiên, không chạy lượt sau).
-- Thử lại: 2 lần, cách nhau 1 phút cho Raw->Bronze, Gatekeeper, Silver, Gold, Làm mới Dremio.
-  Không thử lại cho: Kiểm tra thứ tự, Chờ _SUCCESS, Ghi nhận vận hành.
-- Chờ _SUCCESS: không đặt hạn chờ, kiểm tra đủ 3 nguồn (csv, marketing_funnel, clickstream),
-  bỏ qua thư mục _excluded/.
-- Ghi nhận vận hành: luôn chạy (TriggerRule.ALL_DONE) cho mọi lượt được thực thi,
-  kể cả khi lỗi ở bước Kiểm tra thứ tự.
+B-506 | DAG tổng dag_lakehouse_batch (kích hoạt thủ công, max_active_runs=1):
+chạy nối tiếp từng batch hoặc 'tất cả' qua 8 bước: kiểm tra thứ tự -> chờ _SUCCESS -> Spark Bronze ->
+Gatekeeper -> dbt Silver -> dbt Gold -> làm mới Dremio -> ghi nhật ký ops_batch_run (ALL_DONE).
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -59,11 +43,7 @@ def _is_batch_selected(batch_id: str, dag_run_conf: dict, params: dict) -> bool:
 
 
 def _task_gate_and_start(batch_id: str, **context) -> str:
-    """
-    Kiểm tra xem batch_id có nằm trong danh sách cần chạy của lượt kích hoạt này không.
-    Nếu không được chọn -> skip toàn bộ TaskGroup của batch này (không ghi ops_log).
-    Nếu được chọn -> ghi nhận mốc started_at (F12, tính cả thời gian chờ _SUCCESS).
-    """
+    """Skip TaskGroup nếu batch không được chọn; nếu được chọn thì lưu started_at (tính cả thời gian chờ _SUCCESS)."""
     dag_run = context["dag_run"]
     if not _is_batch_selected(batch_id, dag_run.conf, context.get("params", {})):
         raise AirflowSkipException(f"Bỏ qua batch '{batch_id}' theo tham số kích hoạt.")
@@ -79,13 +59,7 @@ def _task_check_order(batch_id: str, **context) -> dict:
 
 
 def _check_all_success_markers(batch_id: str) -> bool:
-    """
-    Kiểm tra tín hiệu _SUCCESS cho cả 3 nguồn (csv, marketing_funnel, clickstream)
-    của batch_id. Luôn bỏ qua thư mục _excluded/.
-    - Ưu tiên 1: kiểm tra trực tiếp trên thư mục mount cục bộ RAW_BASE_DIR (nếu có).
-    - Ưu tiên 2: kiểm tra qua container Spark (/home/raw/<source>/<batch_id>/_SUCCESS,
-      đã mount từ ../raw trong infra/docker-compose.yml).
-    """
+    """Kiểm tra đủ _SUCCESS cho 3 nguồn Raw (ưu tiên thư mục mount cục bộ, fallback sang container spark)."""
     if os.path.isdir(RAW_BASE_DIR):
         for source in RAW_SOURCES:
             marker_path = os.path.join(RAW_BASE_DIR, source, batch_id, "_SUCCESS")
@@ -102,9 +76,7 @@ def _check_all_success_markers(batch_id: str) -> bool:
 
 
 def _task_wait_success(batch_id: str, **context) -> bool:
-    """
-    Bước 2: Chờ tín hiệu _SUCCESS của batch trong Raw — không đặt hạn chờ (Design Orchestration R121).
-    """
+    """Bước 2: Chờ đủ tệp _SUCCESS của 3 nguồn trong Raw (không đặt timeout)."""
     while not _check_all_success_markers(batch_id):
         time.sleep(SUCCESS_POLL_SECONDS)
     return True
@@ -153,12 +125,8 @@ def _task_refresh_dremio(batch_id: str, **context) -> dict:
 
 def _task_record_ops_log(batch_id: str, group_id: str, **context) -> dict:
     """
-    Bước 8: Ghi nhận vận hành (F12) — luôn chạy kể cả khi lỗi (TriggerRule.ALL_DONE),
-    nhưng bỏ qua nếu chính batch này không được chọn trong lượt kích hoạt.
-    Nếu lượt chạy của batch này thất bại, ném RuntimeError SAU KHI đã ghi ops_batch_run
-    để:
-    - Đánh dấu DAG Run ở trạng thái failed (F11)
-    - Chặn mọi batch sau không được chạy khi chạy chế độ 'tất cả'.
+    Bước 8: Ghi ops_batch_run (TriggerRule.ALL_DONE); nếu lượt chạy lỗi thì ném RuntimeError
+    sau khi ghi log để đánh dấu DAG failed và chặn các batch tiếp theo khi chạy chế độ 'tất cả'.
     """
     dag_run = context["dag_run"]
     ti = context["ti"]

@@ -6,23 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/products.sql - Mô hình Silver cho bảng sản phẩm Olist (B-307)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Quy tắc Silver, Bảng tra cờ PR1-PR3 & T1; Mục IV: silver.products)
-  - dbt/schema_contract.yml (silver_tables.products - 13 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.products, tách lỗi mức 1 (thiếu product_id) qua build_reject_reason / is_reject.
-  2. Sửa lỗi chính tả tên cột nguồn ('lenght' -> 'length').
-  3. Chuẩn hóa danh mục: thiếu -> 'unknown' (cờ PR1); nối LEFT JOIN silver.product_category_translation:
-     - product_category_name = 'unknown' -> product_category_en = 'unknown'
-     - Có danh mục nhưng thiếu bản dịch -> dùng tên gốc tiếng Bồ Đào Nha
-     - Còn lại -> lấy product_category_name_english
-  4. Ép kiểu an toàn (safe_cast sang INTEGER, gắn cờ T1:<cột> nếu lỗi).
-  5. Cân nặng bằng 0: gắn cờ PR2 và đổi giá trị thành NULL (kiểm tra T1 trước khi đổi 0 -> NULL).
-  6. Thiếu ít nhất một trong ba kích thước (length, height, width): gắn cờ PR3.
+  B-307 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.products -> lọc lỗi mức 1, sửa tên cột 'lenght' -> 'length', nối bản dịch danh mục (PR1),
+  ép kiểu kích thước/cân nặng (T1), đổi weight=0 thành NULL (PR2) và gắn cờ PR3 nếu thiếu kích thước.
 #}
 
 WITH bronze_src AS (

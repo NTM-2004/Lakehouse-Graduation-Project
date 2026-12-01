@@ -6,14 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/order_reviews_rejects.sql - Bảng reject mức 1 cho silver.order_reviews (B-315)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.order_reviews)
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc trước deduplicate của silver.order_reviews):
-  - Dòng thiếu review_id hoặc thiếu order_id chuyển vào silver.order_reviews_rejects.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason ở cuối.
+  B-315 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Bảng reject mức 1 của order_reviews: dòng thiếu review_id hoặc order_id.
 #}
 
 WITH bronze_src AS (

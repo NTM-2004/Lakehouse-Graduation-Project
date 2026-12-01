@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/product_category_translation.yml - Kiểm thử cho B-301
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/product_category_translation.yml - Kiểm thử cho B-301 | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

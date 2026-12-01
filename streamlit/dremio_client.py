@@ -1,17 +1,6 @@
 """
-streamlit/dremio_client.py - Thư viện kết nối Dremio qua Arrow Flight SQL (B-601)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Design Serving: Mục II (Kết nối F14), Mục III (Quy tắc Nguồn đọc), Mục VI (Không lưu đệm)
-- Design Build: B-601
-- Requirement v3: F14, Quản lý bí mật
-
-Quy tắc bắt buộc:
-- Truy vấn Dremio qua cổng Arrow Flight SQL (mặc định 32010).
-- Thông tin đăng nhập đọc từ biến môi trường (DREMIO_HOST, DREMIO_FLIGHT_PORT,
-  DREMIO_ADMIN_USER, DREMIO_ADMIN_PASSWORD).
-- KHÔNG lưu đệm (cache) kết quả truy vấn để thấy batch mới ngay sau Làm mới Dremio.
-- Dashboard chỉ được phép đọc 8 bảng KPI ở tầng Gold; không đọc Silver/Bronze/Raw/fact/dim.
+streamlit/dremio_client.py - Kết nối Dremio qua Arrow Flight SQL (B-601)
+Tác giả: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations
@@ -69,10 +58,7 @@ def _create_authenticated_client():
 
 
 def query_sql(sql: str) -> pd.DataFrame:
-    """
-    Thực thi câu lệnh SELECT trên Dremio qua Arrow Flight SQL và trả về pandas.DataFrame.
-    Tuyệt đối không lưu đệm (no cache) theo Design Serving.
-    """
+    """Chạy truy vấn đọc trên Dremio (không cache để thấy dữ liệu batch mới ngay)."""
     normalized = sql.strip().upper()
     if not (normalized.startswith("SELECT") or normalized.startswith("WITH")):
         raise ValueError("Chỉ cho phép câu lệnh truy vấn đọc (SELECT / WITH).")
@@ -102,12 +88,7 @@ def load_kpi_table(
     catalog: str = DREMIO_CATALOG,
     schema: str = GOLD_SCHEMA,
 ) -> pd.DataFrame:
-    """
-    Đọc một bảng KPI tầng Gold từ Dremio qua Arrow Flight SQL.
-    - Kiểm tra table_name thuộc 8 bảng KPI được phép (Design Serving: Nguồn đọc).
-    - Sắp xếp theo khóa lát cắt (order_by), không sắp xếp theo giá trị KPI (Không xếp hạng).
-    - Không lưu đệm kết quả.
-    """
+    """Đọc một trong 8 bảng KPI tầng Gold, sắp cố định theo khóa lát cắt."""
     if table_name not in ALLOWED_KPI_TABLES:
         raise ValueError(
             f"Bảng '{table_name}' không nằm trong danh sách 8 bảng KPI Gold được phép đọc: "
@@ -126,10 +107,7 @@ def load_available_system_months(
     catalog: str = DREMIO_CATALOG,
     schema: str = GOLD_SCHEMA,
 ) -> list[str]:
-    """
-    Lấy danh sách các tháng (year_month) thuộc các batch đã nạp từ bảng KPI Gold `kpi_sales_month`
-    (thuộc 8 bảng KPI được phép đọc, không lưu đệm) để đồng bộ trục tháng hiển thị.
-    """
+    """Lấy danh sách tháng đã nạp từ kpi_sales_month để đồng bộ trục thời gian."""
     sql = (
         f'SELECT DISTINCT "year_month" FROM "{catalog}"."{schema}"."kpi_sales_month" '
         'ORDER BY "year_month" ASC'
@@ -144,6 +122,5 @@ def load_available_system_months(
 
 
 def check_connection() -> bool:
-    """Kiểm tra nhanh kết nối Arrow Flight SQL tới Dremio."""
     df = query_sql("SELECT 1 AS ok")
     return not df.empty and int(df.iloc[0]["ok"]) == 1

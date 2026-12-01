@@ -1,20 +1,7 @@
 """
-spark/bronze_marketing.py - Tác vụ Spark nạp Raw Marketing Funnel JSONL vào Bronze (B-203)
-Tác giả phụ trách: Hoàng
-Reviewer: Kiên (theo phân công Design Build v1.2)
-Mẫu triển khai: M-10
-Tham chiếu:
-- Requirement v3 (F03, F04, F09)
-- Design Bronze, Silver v2 (Mục III: Nguồn json bronze.marketing_leads)
-- Design Build v1.2 (B-203)
-
-Quy tắc nghiệp vụ:
-- Đọc raw/marketing_funnel/<batch_id>/marketing_leads.jsonl (tuyệt đối bỏ qua thư mục _excluded/)
-- Schema tường minh bắt buộc (mọi giá trị đơn là STRING; deal là struct lồng 13 trường gồm cả 4 trường thưa)
-- Không duỗi phẳng JSON ở Bronze (duỗi phẳng là việc của dbt ở Silver)
-- Giữ nguyên văn raw_json (STRING) và cờ is_parsed (BOOLEAN: false nếu dòng JSON lỗi cú pháp)
-- Thêm 3 cột truy vết qua bronze_common.add_audit_columns: batch_id, source_file, ingested_at
-- Ghi đè đúng partition batch_id vào bảng Iceberg hive.bronze.marketing_leads (idempotent, F04)
+B-203 | Mẫu: M-10 | Đọc raw/marketing_funnel/<batch>/marketing_leads.jsonl (bỏ qua _excluded/)
+-> parse theo schema tường minh (giữ nguyên struct deal, chưa duỗi phẳng) -> ghi vào hive.bronze.marketing_leads.
+Owner: Hoàng | Reviewer: Kiên
 """
 
 import os
@@ -24,7 +11,6 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType
 
-# Thêm thư mục gốc vào sys.path để import bronze_common
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -121,11 +107,7 @@ def load_bronze_marketing(
     raw_base_dir: str = "s3a://lakehouse/raw/marketing_funnel",
     target_table: str = TARGET_TABLE,
 ) -> int:
-    """
-    Đọc tệp JSONL của một batch từ Raw Marketing, áp schema tường minh,
-    gắn raw_json, is_parsed và 3 cột truy vết, rồi ghi đè partition vào Iceberg Bronze.
-    Trả về số dòng đã nạp.
-    """
+    """Đọc JSONL của batch, parse với schema tường minh và ghi đè partition vào hive.bronze.marketing_leads."""
     if batch_id not in VALID_BATCHES:
         raise ValueError(f"batch_id không hợp lệ: '{batch_id}'. Chỉ chấp nhận: {VALID_BATCHES}")
 
@@ -133,10 +115,9 @@ def load_bronze_marketing(
     raw_path = os.path.join(raw_base_dir, batch_id, SOURCE_FILE_NAME).replace("\\", "/")
     print(f"Đường dẫn đọc dữ liệu: {raw_path}")
 
-    # Đọc từng dòng văn bản gốc để luôn giữ nguyên văn raw_json (F03)
+    # Đọc từng dòng text để giữ nguyên raw_json; from_json trả struct NULL khi dòng JSON lỗi -> suy ra is_parsed
     raw_df = spark.read.text(raw_path).withColumnRenamed("value", "raw_json")
 
-    # Parse JSON bằng schema tường minh (mode PERMISSIVE mặc định: dòng JSON lỗi -> struct NULL)
     parsed_df = raw_df.select(
         F.from_json(F.col("raw_json"), MARKETING_SCHEMA).alias("j"),
         F.col("raw_json"),
@@ -150,15 +131,11 @@ def load_bronze_marketing(
         F.col("j").isNotNull().alias("is_parsed"),
     )
 
-    # Thêm 3 cột truy vết bắt buộc theo F03: batch_id, source_file, ingested_at
     bronze_df = add_audit_columns(parsed_df, batch_id=batch_id, source_file=SOURCE_FILE_NAME)
 
     _create_bronze_table_if_not_exists(spark, target_table=target_table)
-
-    # Ghi đè đúng partition batch_id (idempotent, F04)
     write_bronze_iceberg(bronze_df, table_name=target_table, partition_col="batch_id")
 
-    # Đếm kiểm tra nhanh từ partition vừa ghi
     partition_df = spark.table(f"hive.bronze.{target_table}").filter(F.col("batch_id") == batch_id)
     row_count = partition_df.count()
     deal_count = partition_df.filter(F.col("deal").isNotNull()).count()

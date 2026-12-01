@@ -1,13 +1,6 @@
 {#
-  dbt/models/gold/kpi_lead_origin.sql - Bảng KPI UC-03 theo nguồn lead (B-414)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Tham chiếu:
-  - Requirement v3 (UC-03; Q5; Mẫu nhỏ)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-03)
-  - dbt/schema_contract.yml (gold_tables.kpi_lead_origin - 12 cột)
-
-  Lát cắt: origin (mọi nguồn lead có mặt).
-  Cờ mẫu nhỏ: nhóm dưới 30 deal (n_obs = n_leads_with_deal).
+  B-414 | Mẫu: M-06 | Owner: Hoàng | Reviewer: Kiên
+  KPI Marketing UC-03 theo nguồn lead (origin); mẫu nhỏ khi < 30 deal.
 #}
 
 {{

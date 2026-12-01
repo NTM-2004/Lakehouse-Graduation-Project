@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/products.yml - Kiểm thử cho silver.products (B-307)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/products.yml - Kiểm thử cho silver.products (B-307) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

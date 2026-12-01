@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/order_reviews.yml - Kiểm thử cho silver.order_reviews (B-315)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/order_reviews.yml - Kiểm thử cho silver.order_reviews (B-315) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

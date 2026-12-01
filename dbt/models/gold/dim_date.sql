@@ -6,17 +6,8 @@
 }}
 
 {#
-  dbt/models/gold/dim_date.sql - Dimension ngày dùng chung duy nhất của 3 nguồn (B-404)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mẫu triển khai: M-05
-  Tham chiếu:
-  - Design Gold v2 (Mục II: gold.dim_date; Mục VII: Chiều ngày)
-  - dbt/schema_contract.yml (gold_tables.dim_date - 4 cột: date, year, month, year_month)
-
-  Grain: 1 dòng = 1 ngày, liên tục từ ngày nhỏ nhất trong 3 cột ngày nguồn
-  (silver.orders.order_purchase_timestamp, silver.leads.first_contact_date,
-  silver.clickstream_events.event_date) đến tham số ngày chốt (cutoff_date = 2018-08-31).
-  Không phụ thuộc gói dbt_utils: sinh dãy số nguyên 0..9999 bằng tích Đề-các thuần SQL.
+  B-404 | Mẫu: M-05 | Owner: Hoàng | Reviewer: Minh
+  Dimension ngày dùng chung 3 nguồn (từ ngày nhỏ nhất đến cutoff_date), sinh dãy 0..9999 thuần SQL không dùng dbt_utils.
 #}
 
 WITH bounds AS (

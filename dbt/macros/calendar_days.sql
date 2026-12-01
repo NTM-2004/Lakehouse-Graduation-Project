@@ -1,7 +1,6 @@
 {#
-  calendar_days.sql - Macro tính chênh lệch số ngày lịch nguyên giữa 2 mốc ngày (B-018)
-  Thứ tự: end_date trừ start_date.
-  Kết quả dương nếu end_date muộn hơn start_date.
+  B-018 | Mẫu: M-02 | Tính số ngày lịch nguyên (end_date - start_date).
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro calendar_days(end_date_col, start_date_col) %}

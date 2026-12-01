@@ -1,9 +1,6 @@
 """
-streamlit/app.py - Khung ứng dụng Streamlit ba trang cho E-commerce Lakehouse BI (B-605)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Design Serving: Mục III (Dashboard ba trang), Mục VI (Không lưu đệm, Dữ liệu giữa các batch)
-- Requirement v3: F14, F15
+streamlit/app.py - Khung ứng dụng Streamlit 3 trang BI (B-605)
+Tác giả: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations

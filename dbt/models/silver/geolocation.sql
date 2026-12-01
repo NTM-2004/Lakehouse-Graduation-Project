@@ -6,23 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/geolocation.sql - Mô hình Silver cho bảng tọa độ mã bưu chính Olist (B-317)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03 (không có bảng reject, không có cột dq_flag và source_file)
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Nhóm AN không gắn cờ AN-12; Mục IV: silver.geolocation)
-  - dbt/schema_contract.yml (silver_tables.geolocation - 7 cột)
-
-  Luồng xử lý:
-  1. Đọc toàn bộ 1.000.163 dòng từ bronze_olist.geolocation (không loại bất kỳ điểm nào kể cả ngoài khung Brazil).
-  2. Chuẩn hóa geolocation_city: viết thường, thay '´' bằng ''', bỏ dấu dựng sẵn (TRANSLATE)
-     và dấu tổ hợp (REGEXP_REPLACE '\p{M}'), gộp nhiều khoảng trắng thành 1, TRIM.
-  3. Gộp theo geolocation_zip_code_prefix (19.015 mã bưu chính):
-     - geolocation_lat, geolocation_lng: trung bình (AVG) mọi điểm của mã.
-     - geolocation_city: tên xuất hiện nhiều nhất; hòa lấy theo thứ tự chữ cái (ASC).
-     - geolocation_state: bang xuất hiện nhiều nhất; hòa lấy theo thứ tự chữ cái (ASC).
-     - n_points: số điểm gốc đã gộp (INTEGER).
-     - batch_id: tên batch nguồn (chỉ có ở bulk).
+  B-317 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.geolocation -> chuẩn hóa tên thành phố (bỏ dấu), gộp theo mã bưu chính (lấy tọa độ trung bình và city/state phổ biến nhất).
 #}
 
 WITH cleaned AS (

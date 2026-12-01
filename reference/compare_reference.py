@@ -1,14 +1,7 @@
 """
-reference/compare_reference.py - So khớp 8 bảng KPI Gold với tệp giá trị tham chiếu (B-438)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Tham chiếu:
-- Design Deployment (Mục III: Giá trị tham chiếu - Phạm vi so)
-- Design Serving (Mục II: So khớp với Spark - làm tròn tỷ lệ đến 4 chữ số thập phân)
-- Design Build v1.2 (B-438)
-
-Hỗ trợ đọc bảng KPI Gold qua:
-- Dremio REST API SQL (mặc định, đọc biến môi trường DREMIO_HOST/PORT/ADMIN_USER/ADMIN_PASSWORD)
-- Hoặc thư mục CSV xuất từ Gold (--gold-csv-dir) để kiểm thử ngoại tuyến.
+B-438 | Đối chiếu 8 bảng KPI Gold (đọc qua Dremio REST API hoặc thư mục CSV --gold-csv-dir)
+với tệp reference/reference_values.csv (tỷ lệ/trung bình làm tròn 4 chữ số thập phân).
+Owner: Hoàng | Reviewer: Minh
 """
 
 import argparse

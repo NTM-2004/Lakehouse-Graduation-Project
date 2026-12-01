@@ -6,15 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/order_items_rejects.sql - Bảng reject mức 1 cho silver.order_items (B-311)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.order_items)
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc của silver.order_items):
-  - Thiếu order_id, thiếu/không ép được order_item_id sang INTEGER,
-    hoặc price thiếu, không ép được sang DECIMAL(10, 2), hoặc <= 0.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason ở cuối.
+  B-311 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Bảng reject mức 1 của order_items: dòng thiếu order_id, order_item_id hỏng hoặc price <= 0/không hợp lệ.
 #}
 
 WITH bronze_src AS (

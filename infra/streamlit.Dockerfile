@@ -1,6 +1,6 @@
 FROM python:3.11-slim
 
-# B-007: Dựng image Streamlit từ image Python nền ghim tag
+# B-007: Image Streamlit trên Python 3.11 | Owner: Minh | Reviewer: Hoàng
 WORKDIR /app
 
 RUN apt-get update && \

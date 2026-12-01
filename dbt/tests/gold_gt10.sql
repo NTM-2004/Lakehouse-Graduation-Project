@@ -1,12 +1,6 @@
 {#
-  dbt/tests/gold_gt10.sql - GT-10: Đơn hợp lệ và Đơn hủy trên gold.fact_order (B-426)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-07
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-10; Requirement v3 - Đơn hợp lệ, Đơn hủy)
-
-  Kiểm tra:
-  1. is_canceled đúng khi và chỉ khi order_status thuộc ('canceled', 'unavailable').
-  2. is_valid_order đúng khi và chỉ khi đơn không phải Đơn hủy (NOT is_canceled) và có ít nhất 1 dòng hàng (n_items > 0).
+  B-426 | Mẫu: M-07 | Owner: Kiên | Reviewer: Minh | Mức: error
+  GT-10: Kiểm tra logic cờ is_canceled (canceled/unavailable) và is_valid_order (không hủy và có ít nhất 1 dòng hàng).
 #}
 
 {{ config(severity='error') }}

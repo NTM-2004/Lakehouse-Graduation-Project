@@ -1,11 +1,6 @@
 """
-airflow/dags/spark_runner.py - Điều phối chạy tác vụ Spark trong container Spark (B-503)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Trạng thái giao diện: Tạm (T-01: Airflow gọi Spark, T-02: Tiến trình Spark còn sót)
-Tham chiếu:
-- Design Orchestration: Bước Raw -> Bronze, Bước Gatekeeper
-- Design Build: B-503 (gọi B-202, B-203, B-204, B-205)
-- Requirement v3: F03, F04, F05, F11
+B-503 | Gọi các tác vụ Spark (nạp Bronze và Gatekeeper) trong container spark qua docker exec.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -26,10 +21,7 @@ GATEKEEPER_SCRIPT = "gatekeeper.py"          # B-205
 
 
 def _exec_in_spark_container(command: List[str], container_name: str = SPARK_CONTAINER_NAME) -> subprocess.CompletedProcess:
-    """
-    Thực thi lệnh bên trong container Spark thông qua Docker CLI (T-01).
-    Airflow container được mount /var/run/docker.sock và cài sẵn docker.io.
-    """
+    """Chạy lệnh trong container spark qua Docker CLI (Airflow được mount /var/run/docker.sock)."""
     full_cmd = ["docker", "exec", container_name] + command
     return subprocess.run(
         full_cmd,
@@ -43,11 +35,7 @@ def kill_stale_spark_processes(
     container_name: str = SPARK_CONTAINER_NAME,
     wait_seconds: float = 2.0,
 ) -> None:
-    """
-    Dừng mọi tiến trình Spark còn sót trước khi chạy hoặc thử lại (T-02).
-    Giúp tránh xung đột bộ nhớ (giới hạn 2GB của container spark) và khóa tệp.
-    Chỉ chờ wait_seconds khi thực sự phát hiện và dừng tiến trình sót (pkill trả mã 0).
-    """
+    """Dừng tiến trình Spark còn sót trước khi chạy/thử lại để tránh tràn giới hạn 2GB RAM của container spark."""
     kill_cmd = [
         "pkill",
         "-9",
@@ -65,10 +53,7 @@ def run_spark_script(
     extra_args: Optional[List[str]] = None,
     container_name: str = SPARK_CONTAINER_NAME,
 ) -> Dict[str, object]:
-    """
-    Dừng tiến trình Spark còn sót (T-02), sau đó chạy spark-submit cho script_name với --batch_id.
-    Ném RuntimeError nếu mã thoát khác 0 để Airflow kích hoạt cơ chế thử lại.
-    """
+    """Dọn tiến trình Spark sót rồi chạy spark-submit; ném RuntimeError nếu lỗi để Airflow retry."""
     kill_stale_spark_processes(container_name=container_name)
 
     script_path = f"{SPARK_SCRIPTS_DIR.rstrip('/')}/{script_name}"
@@ -97,10 +82,7 @@ def run_bronze_ingestion(
     batch_id: str,
     container_name: str = SPARK_CONTAINER_NAME,
 ) -> List[Dict[str, object]]:
-    """
-    Bước Raw -> Bronze: chạy tuần tự 3 nguồn CSV, Marketing và Clickstream (B-202..B-204)
-    trong cùng 1 SparkSession qua run_batch_bronze.py để cắt 2 lần khởi động JVM.
-    """
+    """Chạy run_batch_bronze.py để nạp cả 3 nguồn trong cùng 1 SparkSession."""
     res = run_spark_script(BRONZE_BATCH_SCRIPT, batch_id=batch_id, container_name=container_name)
     return [
         {
@@ -112,12 +94,7 @@ def run_bronze_ingestion(
 
 
 def _parse_rows_in_from_output(output: str) -> Optional[int]:
-    """
-    Trích xuất số dòng Bronze của batch (rows_in) từ stdout của gatekeeper.py (B-205).
-    Hỗ trợ các định dạng đầu ra chuẩn:
-    - JSON line chứa khóa 'rows_in'
-    - Mẫu 'ROWS_IN=12345' hoặc 'rows_in: 12345'
-    """
+    """Đọc giá trị rows_in từ stdout của gatekeeper.py (JSON hoặc dòng ROWS_IN=...)."""
     for line in reversed(output.splitlines()):
         stripped = line.strip()
         if not stripped:
@@ -140,10 +117,7 @@ def run_gatekeeper(
     batch_id: str,
     container_name: str = SPARK_CONTAINER_NAME,
 ) -> int:
-    """
-    Bước Gatekeeper (B-205): so khớp số dòng Bronze với Raw của batch.
-    Trả về rows_in (tổng số dòng Bronze của batch) để ghi vào ops_batch_run (F12).
-    """
+    """Chạy gatekeeper.py đối soát Bronze vs Raw và trả về tổng rows_in của batch."""
     res = run_spark_script(GATEKEEPER_SCRIPT, batch_id=batch_id, container_name=container_name)
     combined_out = f"{res.get('stdout', '')}\n{res.get('stderr', '')}"
     rows_in = _parse_rows_in_from_output(combined_out)

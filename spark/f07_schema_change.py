@@ -1,21 +1,7 @@
 """
-spark/f07_schema_change.py - Kịch bản nghiệm thu F07: Iceberg Schema Evolution (B-207)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Requirement v3: F07 (Schema Evolution - 4 bước nghiệm thu)
-- Design Bronze, Silver v2: Mục V (F07: thử trên bản sao bảng Bronze, không đổi batch_id)
-- Design Build: B-207
-
-4 bước nghiệm thu F07:
-1. Tạo bản sao của một bảng Bronze (không đổi dữ liệu thật); ghi snapshot S0,
-   danh sách tệp dữ liệu Parquet, số dòng và giá trị tổng hợp.
-2. Đổi tên một cột (không phải batch_id) và thêm một cột mới.
-3. Kiểm tra:
-   - Không ghi lại tệp dữ liệu Parquet (danh sách file_path trong <table>.files không đổi).
-   - Truy vấn hiện tại thấy tên cột mới và cột mới; số dòng và giá trị tổng hợp nguyên vẹn;
-     cột mới rỗng (NULL) ở toàn bộ các dòng cũ.
-   - Truy vấn tại snapshot cũ S0 vẫn chạy được với tên cột cũ.
-4. Hỗ trợ chạy lại kiểm thử dbt mức error sau khi cập nhật tham chiếu (--dbt_select).
+B-207 | Kịch bản kiểm chứng Iceberg Schema Evolution (F07) trên bản sao bảng Bronze:
+đổi tên cột (khác batch_id) + thêm cột mới -> kiểm tra không ghi lại file Parquet và snapshot cũ vẫn đọc được.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -58,7 +44,7 @@ def run_f07(
         spark.sql(f"CREATE DATABASE IF NOT EXISTS hive.bronze LOCATION '{warehouse_base}/bronze'")
         spark.sql(f"DROP TABLE IF EXISTS {dst_full}")
 
-        # ---------------- BƯỚC 1: Tạo bản sao, ghi snapshot S0, file, số dòng, tổng hợp ----------------
+        # Bước 1: Tạo bản sao và lưu snapshot S0, danh sách tệp Parquet cùng chỉ số đối chiếu
         print(f"=== F07 BƯỚC 1: Tạo bản sao {dst_full} từ {src_full} ===")
         src_df = spark.table(src_full)
         (
@@ -84,12 +70,12 @@ def run_f07(
             f"SUM({agg_col})={agg_before:,.2f}"
         )
 
-        # ---------------- BƯỚC 2: Đổi tên một cột và thêm một cột mới ----------------
+        # Bước 2: Đổi tên cột và thêm cột mới (chỉ cập nhật metadata của Iceberg)
         print(f"=== F07 BƯỚC 2: RENAME COLUMN {old_col} -> {new_col} & ADD COLUMN {added_col} ===")
         spark.sql(f"ALTER TABLE {dst_full} RENAME COLUMN {old_col} TO {new_col}")
         spark.sql(f"ALTER TABLE {dst_full} ADD COLUMN {added_col} STRING")
 
-        # ---------------- BƯỚC 3: Kiểm tra không ghi lại tệp & đọc được cả mới lẫn S0 ----------------
+        # Bước 3: Kiểm tra danh sách tệp Parquet không đổi, dữ liệu mới nguyên vẹn và snapshot S0 vẫn đọc được cột cũ
         print("=== F07 BƯỚC 3: Kiểm tra metadata-only evolution & tương thích snapshot cũ ===")
         files_after = sorted(
             row["file_path"] for row in spark.sql(f"SELECT file_path FROM {dst_full}.files").collect()
@@ -138,7 +124,7 @@ def run_f07(
             f"(rows={int(old_snap_row['cnt']):,}, non-null={int(old_snap_row['non_null_old']):,})."
         )
 
-        # ---------------- BƯỚC 4: Kiểm thử dbt mức error (khi truyền --dbt_select) ----------------
+        # Bước 4: Chạy lại dbt test nếu có truyền --dbt_select
         if dbt_select:
             import shutil
 

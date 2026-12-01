@@ -1,15 +1,6 @@
 {#
-  dbt/models/gold/kpi_funnel_month.sql - Bảng KPI phễu hành vi UC-04 theo tháng (B-416)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-04; Mẫu nhỏ)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-04; Mục VII: Đạt bước của phễu)
-  - dbt/schema_contract.yml (gold_tables.kpi_funnel_month - 19 cột)
-
-  Lát cắt: year_month (tháng của session_date, lấy từ dim_date).
-  Dòng có mặt: mọi tháng có ít nhất một phiên.
-  Cờ mẫu nhỏ: nhóm dưới 30 phiên (n_obs = n_sessions).
+  B-416 | Mẫu: M-06 | Owner: Minh | Reviewer: Hoàng
+  KPI phễu hành vi UC-04 theo tháng của session_date (mọi tháng có phiên; mẫu nhỏ < 30 phiên).
 #}
 
 {{

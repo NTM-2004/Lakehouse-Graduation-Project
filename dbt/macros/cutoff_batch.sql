@@ -1,6 +1,6 @@
 {#
-  cutoff_batch.sql - Macro quản lý ngày chốt và vị trí batch (B-018)
-  Hỗ trợ cả ngữ cảnh Jinja (cho dbt test severity) và ngữ cảnh câu lệnh SQL.
+  B-018 | Mẫu: M-02 | Lấy mốc cutoff và kiểm tra batch hiện tại là batch giữa hay batch cuối (dùng cho cả Jinja và SQL).
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro get_cutoff_date() %}

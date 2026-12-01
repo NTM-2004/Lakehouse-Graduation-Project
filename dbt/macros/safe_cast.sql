@@ -1,8 +1,7 @@
 {#
-  safe_cast.sql - Macro ép kiểu an toàn trên Dremio (B-019, đã chốt Spike T-06)
-  Dremio 25.0.0 không hỗ trợ TRY_CAST(... AS ...).
-  Dùng CASE WHEN + REGEXP_LIKE trên chuỗi đã chuẩn hóa TRIM(CAST(... AS VARCHAR))
-  để trả về NULL an toàn khi dữ liệu sai định dạng (áp dụng cho cả cột VARCHAR lẫn số).
+  B-019 | Mẫu: M-02 | Ép kiểu an toàn thay cho TRY_CAST (Dremio 25.0 không hỗ trợ):
+  kiểm tra định dạng bằng REGEXP_LIKE trước khi CAST, sai định dạng trả NULL.
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro safe_cast(col_name, target_type) %}

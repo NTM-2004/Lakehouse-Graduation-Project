@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# ===========================================================================
-# B-706: sample_memory.sh
-# Lấy mẫu bộ nhớ từng dịch vụ khi chạy toàn bộ và ghi mã thoát, số lần khởi động lại
-# ===========================================================================
+# B-706: Lấy mẫu CPU và bộ nhớ container Docker theo chu kỳ 10 giây | Owner: Minh | Reviewer: Hoàng
 
 OUTPUT_FILE="${1:-memory_usage_report.csv}"
 echo "timestamp,container_name,cpu_percent,mem_usage,mem_limit,mem_percent" > "${OUTPUT_FILE}"

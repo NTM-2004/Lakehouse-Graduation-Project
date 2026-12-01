@@ -1,11 +1,6 @@
 """
-reference/reference_uc04.py - Tính giá trị tham chiếu KPI UC-04 trực tiếp từ Raw Clickstream (B-435)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Mẫu triển khai: M-12
-Tham chiếu:
-- Requirement v3 (Quy ước Ngày của phiên; UC-04; F09)
-- Design Gold v2 (fact_session, kpi_funnel_day, kpi_funnel_month, phễu chặt)
-- Design Deployment (Mục III: Giá trị tham chiếu - độc lập với Bronze, Silver, Gold)
+B-435 | Mẫu: M-12 | Tính giá trị tham chiếu KPI UC-04 trực tiếp từ Raw Clickstream (độc lập với Bronze/Silver/Gold).
+Owner: Hoàng | Reviewer: Minh
 """
 
 import os

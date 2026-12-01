@@ -6,25 +6,9 @@
 }}
 
 {#
-  silver.clickstream_events - Bảng sự kiện Clickstream đã làm sạch tầng Silver (B-320)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2: Mục IV (silver.clickstream_events), Bảng tra cờ (E1, E2, T1)
-  - dbt/schema_contract.yml: silver_tables.clickstream_events (13 cột)
-  - Requirement v3: F08, F09, F17
-
-  Quy tắc nghiệp vụ:
-  1. Đọc bronze.clickstream_events, loại các dòng lỗi mức 1 (đã chuyển vào silver.clickstream_rejects).
-  2. Gộp các dòng giống hệt từng chữ (theo raw_line) thành một sự kiện (F09).
-     Không gộp theo event_id để hai dòng cùng event_id nhưng khác nội dung bị bắt ở kiểm thử unique (error).
-  3. Bỏ cột raw_line ở đầu ra.
-  4. Sinh khóa thay thế:
-     event_id = session_id || '|' || TO_CHAR(event_ts, 'YYYY-MM-DD HH24:MI:SS') || '|' || event_type || '|' || COALESCE(NULLIF(TRIM(product_id), ''), 'none')
-  5. Ép kiểu amount sang DECIMAL(10, 2) bằng macro safe_cast; gắn cờ T1:amount nếu ép thất bại.
-  6. Gom phiên trên toàn bảng (không theo batch) để gắn cờ:
-     - E1 (EVENT_AFTER_PURCHASE): event_ts > event_ts của sự kiện purchase cùng phiên
-     - E2 (SAME_SECOND): cùng session_id và cùng event_ts với một sự kiện khác
+  B-320 | Mẫu: M-03 | Owner: Minh | Reviewer: Hoàng
+  Đọc bronze.clickstream_events -> lọc lỗi mức 1, gộp trùng theo raw_line, sinh event_id,
+  ép kiểu amount (T1) và gắn cờ E1 (sau purchase), E2 (trùng giây trong cùng phiên).
 #}
 
 WITH bronze_src AS (

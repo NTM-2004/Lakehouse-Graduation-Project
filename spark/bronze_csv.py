@@ -1,23 +1,7 @@
 """
-spark/bronze_csv.py - Tác vụ Spark nạp 9 bảng Olist CSV từ tầng Raw vào Bronze Iceberg (B-202)
-Tác giả phụ trách: Kiên
-Reviewer: Minh (theo phân công Design Build)
-Mẫu triển khai: M-10
-Tham chiếu:
-- Requirement v3 (F03, F04)
-- Design Bronze, Silver v2 (Mục II: Partition key; Mục III: Nguồn csv)
-- Design Build (B-202, M-10)
-
-Quy tắc nghiệp vụ:
-- Đọc 9 tệp CSV từ raw/csv/<batch_id>/ trên MinIO (s3a://lakehouse/raw/csv).
-- Mọi cột nguồn đọc và lưu kiểu STRING (không dùng inferSchema -> giữ nguyên số 0 đứng đầu mã bưu chính).
-- Bật multiLine=true cùng quote='"' và escape='"' cho order_reviews (3.852 bình luận nhiều dòng).
-- Kiểm tra và bỏ ký tự BOM (\ufeff) ở tên cột đầu cho product_category_translation (và kiểm chung).
-- Giữ nguyên cột nguồn kể cả lỗi chính tả gốc ('lenght' trong products); sửa tên chỉ làm ở Silver.
-- Thêm 3 cột truy vết bắt buộc qua spark/bronze_common.py (B-201): batch_id, source_file, ingested_at.
-- Ghi đè đúng partition batch_id vào 9 bảng Iceberg hive.bronze.* (idempotent, F04).
-- Với 5 bảng tĩnh ở batch tăng trưởng (2018-06, 2018-07, 2018-08): đảm bảo bảng Iceberg tồn tại
-  và bỏ qua ghi khi không có tệp nguồn (0 dòng, không làm thay đổi partition bulk).
+B-202 | Mẫu: M-10 | Đọc 9 tệp CSV Olist từ raw/csv/<batch>/ (mọi cột kiểu STRING, xử lý BOM và multiLine)
+-> ghi đè theo partition batch_id vào 9 bảng Iceberg hive.bronze.*.
+Owner: Kiên | Reviewer: Minh
 """
 
 from __future__ import annotations
@@ -30,7 +14,6 @@ from typing import Dict, List, TypedDict
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-# Thêm thư mục gốc vào sys.path để import bronze_common (B-201)
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -238,6 +221,7 @@ def load_single_csv_table(
             f"Thiếu tệp Raw CSV bắt buộc cho bảng '{table_name}' ở batch '{batch_id}': {raw_path}"
         )
 
+    # Tắt inferSchema để giữ nguyên định dạng chuỗi (vd: số 0 đầu mã bưu chính); bật multiLine cho order_reviews
     reader = (
         spark.read.option("header", "true")
         .option("inferSchema", "false")
@@ -250,7 +234,7 @@ def load_single_csv_table(
 
     df = reader.csv(raw_path)
 
-    # Kiểm tra và bỏ ký tự BOM (\ufeff) ở tên cột đầu (đặc biệt với product_category_name_translation.csv)
+    # Bỏ ký tự BOM (\ufeff) ở tên cột đầu nếu tệp CSV gốc có BOM
     raw_cols = df.columns
     clean_cols = [c.lstrip("\ufeff") for c in raw_cols]
     if clean_cols != raw_cols:
@@ -266,11 +250,8 @@ def load_single_csv_table(
             f"thực tế={df.columns}, kỳ vọng={expected_cols}"
         )
 
-    # Ép tường minh toàn bộ cột nguồn sang STRING để giữ nguyên định dạng (kể cả số 0 đầu mã bưu chính)
     typed_df = df.select([F.col(c).cast("string").alias(c) for c in expected_cols])
     bronze_df = add_audit_columns(typed_df, batch_id=batch_id, source_file=filename)
-
-    # Ghi đè idempotent đúng partition batch_id (F04)
     write_bronze_iceberg(bronze_df, table_name=table_name, partition_col="batch_id")
 
     written_rows = (

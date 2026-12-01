@@ -1,7 +1,6 @@
 {#
-  dbt/tests/gold_gt04.sql - GT-04: Số dòng các bảng Gold (dimension & fact) khớp Silver (B-420)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, Design Gold v2 - Kiểm thử Gold GT-04)
+  B-420 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-04: Kiểm tra số dòng các bảng dimension và fact ở Gold khớp với tầng Silver.
 #}
 
 {{ config(severity='error') }}

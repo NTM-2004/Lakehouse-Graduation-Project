@@ -1,19 +1,7 @@
 """
-reference/standard_queries.py - Thư viện truy vấn chuẩn Q1 đến Q5 (B-701)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Requirement v3: Hiệu năng truy vấn (Q1 đến Q5, ngưỡng nghiệm thu)
-- Design Gold v2: Truy vấn chuẩn Q1 đến Q5; Quyết định Truy vấn Q2
-- Design Serving: So khớp với Spark; Reflection; Tiêu chí hòa của Q2
-- Design Build: B-701
-- Hợp đồng bảng & cột: dbt/schema_contract.yml
-
-Chức năng:
-- Định nghĩa đúng 5 truy vấn chuẩn Q1..Q5 dùng chung cho Spark và Dremio trên cùng tầng Gold.
-- Đảm bảo Q2 đọc fact_order_item, fact_order (is_valid_order = TRUE), dim_seller và áp dụng
-  tiêu chí hòa: doanh thu giảm dần, hòa thì seller_id tăng dần, lấy top 20.
-- Cung cấp siêu dữ liệu khóa lát cắt, cột số thực cần làm tròn 4 chữ số thập phân (So khớp với Spark)
-  và danh sách 7 bảng Gold cần tạo Raw Reflection (Design Serving: Reflection).
+B-701 | Định nghĩa 5 truy vấn chuẩn Q1..Q5 dùng chung cho Spark và Dremio (gồm tiêu chí hòa Q2: doanh thu DESC, seller_id ASC),
+metadata khóa lát cắt và danh sách 7 bảng Gold cần tạo Raw Reflection.
+Owner: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations

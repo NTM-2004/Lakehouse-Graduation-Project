@@ -6,20 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/order_payments.sql - Mô hình Silver cho bảng thanh toán Olist (B-313)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Cột bắt buộc mức 1, Bảng tra cờ P1-P3 & T1; Mục IV: silver.order_payments)
-  - dbt/schema_contract.yml (silver_tables.order_payments - 8 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.order_payments, tách lỗi mức 1:
-     - Thiếu order_id
-     - Thiếu hoặc không ép được payment_sequential sang INTEGER
-  2. Ép kiểu an toàn (safe_cast) cho payment_installments (INTEGER) và payment_value (DECIMAL(10, 2)).
-  3. Gắn cờ P1 (payment_type = 'not_defined'), P2 (payment_value = 0),
-     P3 (payment_installments = 0), và T1:<cột> qua macro build_dq_flag.
+  B-313 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.order_payments -> lọc lỗi mức 1 (thiếu khóa ghép), ép kiểu an toàn (T1)
+  và gắn cờ P1 (not_defined), P2 (payment_value = 0), P3 (payment_installments = 0).
 #}
 
 WITH bronze_src AS (

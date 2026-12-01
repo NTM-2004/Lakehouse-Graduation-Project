@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/customers.yml - Kiểm thử cho silver.customers (B-303)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/customers.yml - Kiểm thử cho silver.customers (B-303) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

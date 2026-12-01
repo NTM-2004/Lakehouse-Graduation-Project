@@ -1,17 +1,6 @@
 {#
-  dbt/tests/flag_catalog_coverage.sql - Đối chiếu danh mục cờ lỗi F17 (B-322)
-  Tác giả phụ trách: Minh | Reviewer: Kiên
-  Tham chiếu:
-  - Requirement v3: F17 (Mọi cờ dùng ở Silver có trong bảng tra và ngược lại)
-  - Design Build: B-322, R319 (Chiều catalog -> Silver loại trừ T1 nếu dữ liệu thực có 0 dòng T1)
-  - Seed: dbt/seeds/flag_catalog.csv (B-015)
-
-  Kiểm tra 2 chiều trên đủ 7 bảng Silver có cột dq_flag:
-  1. Chiều Silver -> Catalog (chạy ở mọi batch):
-     Không có bất kỳ mã cờ lạ nào trong dq_flag nằm ngoài danh sách mã hợp lệ của bảng đó
-     trong flag_catalog (bao gồm cả T1 hoặc T1:<cột>).
-  2. Chiều Catalog -> Silver (chạy sau batch cuối theo is_final_batch(), loại trừ T1 theo R319):
-     Mọi mã cờ khai báo trong flag_catalog đều phải xuất hiện ít nhất 1 dòng ở bảng Silver tương ứng.
+  B-322 | Owner: Minh | Reviewer: Kiên
+  Đối chiếu 2 chiều mã dq_flag trên 7 bảng Silver với seed flag_catalog (chiều Catalog -> Silver chỉ chạy ở batch cuối và loại trừ T1).
 #}
 
 {{ config(severity='error') }}

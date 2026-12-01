@@ -1,12 +1,7 @@
 """
-raw_prep/raw_common.py - Thư viện dùng chung cho các chương trình chuẩn bị Raw (B-101)
-Tác giả phụ trách: Minh
-Hỗ trợ:
-- Định nghĩa các batch_id và mốc ngày chốt (cutoff date)
-- Phân loại mốc thời gian sự kiện vào đúng batch
-- Tính mã toàn vẹn (SHA-256)
-- Ghi tệp tín hiệu _SUCCESS (kèm mã toàn vẹn nếu có)
-- Đọc bảng số dòng chuẩn (B-108: batch_row_counts.csv) và hàm đối soát --verify
+B-101 | Thư viện dùng chung cho tầng Raw: định nghĩa 4 batch, mốc cutoff 2018-08-31,
+tính SHA-256, ghi tệp tín hiệu _SUCCESS và đối soát số dòng với batch_row_counts.csv.
+Owner: Minh | Reviewer: Hoàng
 """
 
 import os
@@ -26,10 +21,7 @@ BATCH_NAMES = [BATCH_BULK, BATCH_2018_06, BATCH_2018_07, BATCH_2018_08]
 
 
 def get_batch_id_by_event_timestamp(ts_str: str) -> Optional[str]:
-    """
-    Xác định batch_id dựa theo thời điểm sự kiện (chuỗi YYYY-MM-DD HH:MM:SS...).
-    Trả về None nếu sự kiện xảy ra sau ngày chốt (cutoff).
-    """
+    """Trả về batch_id theo thời điểm sự kiện, hoặc None nếu sau ngày chốt."""
     clean_ts = str(ts_str).strip()[:19]
     if clean_ts > "2018-08-31 23:59:59":
         return None
@@ -53,10 +45,7 @@ def calculate_sha256(filepath: str, block_size: int = 65536) -> str:
 
 
 def write_success_marker(batch_dir: str, checksum: Optional[str] = None) -> str:
-    """
-    Ghi tệp tín hiệu _SUCCESS vào thư mục batch.
-    Nếu có checksum, ghi checksum vào tệp _SUCCESS hoặc _checksum.sha256.
-    """
+    """Ghi tệp tín hiệu _SUCCESS (kèm SHA256 nếu có) vào thư mục batch."""
     os.makedirs(batch_dir, exist_ok=True)
     success_path = os.path.join(batch_dir, "_SUCCESS")
     with open(success_path, "w", encoding="utf-8") as f:
@@ -66,20 +55,7 @@ def write_success_marker(batch_dir: str, checksum: Optional[str] = None) -> str:
 
 
 def load_batch_row_counts(csv_path: str = "raw_prep/batch_row_counts.csv") -> Dict[str, Dict[str, int]]:
-    """
-    Đọc bảng B-108 batch_row_counts.csv thành dictionary:
-    {
-        'table_name': {
-            'bulk': int,
-            '2018-06': int,
-            '2018-07': int,
-            '2018-08': int,
-            'total_rows': int,
-            'distinct_keys': int,
-            'excluded': int
-        }
-    }
-    """
+    """Đọc bảng số dòng chuẩn (B-108) theo tên bảng."""
     if not os.path.isabs(csv_path):
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         csv_path = os.path.join(base_dir, csv_path)
@@ -109,11 +85,7 @@ def verify_row_counts(
     actual_counts: Dict[str, int],
     csv_path: str = "raw_prep/batch_row_counts.csv",
 ) -> Tuple[bool, List[str]]:
-    """
-    Hàm đối soát số dòng cho tùy chọn --verify.
-    So khớp actual_counts (gồm các key: bulk, 2018-06, 2018-07, 2018-08 hoặc tên batch đầy đủ)
-    với số liệu chuẩn trong B-108.
-    """
+    """So khớp số dòng thực tế từng batch với bảng chuẩn B-108."""
     expected_all = load_batch_row_counts(csv_path)
     if table_name not in expected_all:
         return False, [f"Bảng {table_name} không có trong {csv_path}"]
@@ -122,7 +94,6 @@ def verify_row_counts(
     messages = []
     is_valid = True
 
-    # Chuẩn hóa key
     normalized_actual = {
         "bulk": actual_counts.get(BATCH_BULK, actual_counts.get("bulk", 0)),
         "2018-06": actual_counts.get(BATCH_2018_06, actual_counts.get("2018-06", 0)),

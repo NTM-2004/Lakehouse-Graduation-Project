@@ -1,30 +1,7 @@
 """
-raw_prep/olist_csv_to_raw.py - Chia 9 tệp Olist CSV vào 4 batch tầng Raw (B-104)
-Tác giả phụ trách: Kiên
-Reviewer: Minh (theo phân công Design Build)
-Mẫu triển khai: M-08
-Tham chiếu:
-- Requirement v3 (F01)
-- Data Analyze v2 (mục 2.a, 2.b, 2.c, mục 5: Lưu ý khi đọc dữ liệu)
-- Design Bronze, Silver v2 (Mục III: Nguồn csv)
-- Design Build (B-104, M-08)
-
-Mục đích:
-- Đọc 9 tệp CSV nguồn Olist và chia vào 4 batch theo thời điểm sự kiện:
-  + bulk_2016-09_2018-05 (<= 2018-05-31 23:59:59)
-  + 2018-06 (2018-06-01 -> 2018-06-30 23:59:59)
-  + 2018-07 (2018-07-01 -> 2018-07-31 23:59:59)
-  + 2018-08 (2018-08-01 -> 2018-08-31 23:59:59)
-- Cắt mốc ngày chốt 2018-08-31 23:59:59:
-  + Loại hẳn 20 đơn mua sau ngày chốt cùng 1 dòng hàng, 20 thanh toán, 19 đánh giá liên quan.
-  + Để trống các mốc xảy ra sau mốc kết thúc batch (kể cả 59 ngày giao khách / 2 ngày giao hãng
-    và 666 ngày trả lời đánh giá sau ngày chốt — AN-14); giữ nguyên mốc kế hoạch
-    (order_estimated_delivery_date, shipping_limit_date).
-  + Tạo bản chụp ở các batch có sự kiện mới cho orders và order_reviews theo quy tắc Data Analyze v2.
-  + Giữ nguyên định dạng CSV cho 5 bảng tĩnh ở batch bulk (giữ nguyên BOM ở
-    product_category_name_translation.csv để B-202 xử lý khi nạp Bronze).
-- Ghi tệp tín hiệu _SUCCESS kèm mã toàn vẹn SHA-256 của từng batch qua raw_prep/raw_common.py (B-101).
-- Hỗ trợ cờ --verify đối soát số dòng, distinct_keys, mã toàn vẹn SHA-256 và quy tắc ngày chốt với B-108 (F01).
+B-104 | Mẫu: M-08 | Đọc 9 tệp CSV nguồn Olist -> cắt dữ liệu sau ngày chốt 2018-08-31,
+dựng bản chụp theo batch cho orders/order_reviews -> ghi 4 batch vào raw/csv/ kèm _SUCCESS.
+Owner: Kiên | Reviewer: Minh
 """
 
 from __future__ import annotations
@@ -37,7 +14,6 @@ import shutil
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
-# Thêm thư mục gốc vào sys.path để import raw_common (B-101)
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -100,10 +76,7 @@ KEY_COLS_BY_TABLE: Dict[str, Optional[Tuple[str, ...]]] = {
 
 
 def _compute_batch_checksum(batch_dir: str) -> Tuple[str, Dict[str, str]]:
-    """
-    Tính mã SHA-256 của từng tệp CSV trong thư mục batch (theo thứ tự tên tệp)
-    và ghép thành mã SHA-256 tổng hợp đại diện cho toàn bộ batch.
-    """
+    """Tính SHA-256 cho từng tệp CSV và ghép thành mã SHA-256 tổng hợp của batch."""
     csv_files = sorted(
         fn for fn in os.listdir(batch_dir)
         if fn.endswith(".csv") and os.path.isfile(os.path.join(batch_dir, fn))
@@ -132,13 +105,7 @@ def _read_success_checksum(success_path: str) -> Optional[str]:
 
 
 def _build_order_snapshot(row: Dict[str, str], batch_id: str) -> Dict[str, str]:
-    """
-    Dựng bản chụp một đơn hàng tại thời điểm cuối batch_id theo Data Analyze v2 (R82-R83):
-    - Các mốc (duyệt, giao hãng, giao khách) xảy ra sau cuối batch_id để trống.
-    - Mốc kế hoạch (order_estimated_delivery_date) giữ nguyên.
-    - Trạng thái gốc chỉ giữ khi mọi mốc đã biết của đơn đều <= cuối batch_id;
-      ngược lại suy từ các mốc đã xảy ra (delivered -> shipped -> approved -> created).
-    """
+    """Dựng bản chụp đơn hàng tại cuối batch_id; để trống các mốc xảy ra sau batch và suy lại order_status."""
     end_ts = BATCH_END_TS[batch_id]
     snap = dict(row)
 
@@ -149,6 +116,7 @@ def _build_order_snapshot(row: Dict[str, str], batch_id: str) -> Dict[str, str]:
             snap[col] = ""
             all_known_occurred = False
 
+    # Nếu có mốc bị ẩn vì xảy ra sau cuối batch, suy lại trạng thái tại thời điểm batch để tránh lộ trạng thái tương lai
     if not all_known_occurred:
         if (snap.get("order_delivered_customer_date") or "").strip():
             snap["order_status"] = "delivered"
@@ -163,12 +131,7 @@ def _build_order_snapshot(row: Dict[str, str], batch_id: str) -> Dict[str, str]:
 
 
 def _build_review_snapshot(row: Dict[str, str], batch_id: str) -> Dict[str, str]:
-    """
-    Dựng bản chụp một đánh giá tại thời điểm cuối batch_id theo Data Analyze v2 (R84):
-    - Nếu khách chưa trả lời tính đến cuối batch_id (review_answer_timestamp trống hoặc > cuối batch),
-      để trống ngày trả lời, điểm và cả tiêu đề/nội dung bình luận.
-    - Khi khách đã trả lời tính đến cuối batch_id, giữ đầy đủ giá trị gốc.
-    """
+    """Dựng bản chụp đánh giá tại cuối batch_id; nếu chưa trả lời thì để trống điểm và nội dung."""
     end_ts = BATCH_END_TS[batch_id]
     snap = dict(row)
     ans = (row.get("review_answer_timestamp") or "").strip()
@@ -184,10 +147,7 @@ def _split_orders(
     input_dir: str,
     staging_dir: str,
 ) -> Tuple[Dict[str, str], Set[str], Dict[str, int], int]:
-    """
-    Chia bảng orders vào 4 batch theo thời điểm mua và các mốc cập nhật (duyệt, giao hãng, giao khách).
-    Trả về (order_purchase_batch, excluded_orders, batch_counts, excluded_count).
-    """
+    """Chia orders vào 4 batch theo ngày mua và các mốc cập nhật."""
     src_path = os.path.join(input_dir, "olist_orders_dataset.csv")
     if not os.path.isfile(src_path):
         raise FileNotFoundError(f"Không tìm thấy tệp CSV nguồn: {src_path}")
@@ -224,6 +184,7 @@ def _split_orders(
                     excluded_orders.add(order_id)
                     continue
 
+                # Mỗi đơn được ghi bản chụp ở batch mua và các batch sau có phát sinh mốc mới (duyệt/giao hãng/giao khách)
                 order_purchase_batch[order_id] = pb
                 p_idx = BATCH_INDEX[pb]
                 target_batches: Set[str] = {pb}
@@ -307,10 +268,7 @@ def _split_order_reviews(
     staging_dir: str,
     excluded_orders: Set[str],
 ) -> Tuple[Dict[str, int], int]:
-    """
-    Chia order_reviews theo ngày tạo (batch đầu tiên) và ngày trả lời (ghi lại nếu khác batch tạo và <= ngày chốt).
-    Loại các đánh giá thuộc 20 đơn bị loại hoặc tạo sau ngày chốt.
-    """
+    """Chia order_reviews theo ngày tạo và ngày trả lời; loại các đơn sau ngày chốt."""
     filename = "olist_order_reviews_dataset.csv"
     src_path = os.path.join(input_dir, filename)
     if not os.path.isfile(src_path):
@@ -351,6 +309,7 @@ def _split_order_reviews(
                     excluded_count += 1
                     continue
 
+                # Ghi bản chụp tại batch tạo đánh giá và ghi lại ở batch trả lời nếu xảy ra ở batch sau
                 c_idx = BATCH_INDEX[cb]
                 target_batches: Set[str] = {cb}
 
@@ -371,10 +330,7 @@ def _split_order_reviews(
 
 
 def _copy_static_table(input_dir: str, staging_dir: str, filename: str) -> int:
-    """
-    Sao chép nguyên văn tệp CSV tĩnh vào batch bulk_2016-09_2018-05
-    (giữ nguyên byte gốc, kể cả BOM của product_category_name_translation.csv).
-    """
+    """Chép nguyên byte tệp CSV tĩnh vào batch bulk (giữ nguyên BOM nếu có)."""
     src_path = os.path.join(input_dir, filename)
     if not os.path.isfile(src_path):
         raise FileNotFoundError(f"Không tìm thấy tệp CSV nguồn: {src_path}")
@@ -387,15 +343,7 @@ def _copy_static_table(input_dir: str, staging_dir: str, filename: str) -> int:
 
 
 def verify_existing_raw(output_dir: str) -> bool:
-    """
-    Đối soát toàn bộ dữ liệu Raw Olist CSV (9 bảng x 4 batch) với:
-    1) raw_prep/batch_row_counts.csv (B-108): số dòng từng batch, tổng dòng và distinct_keys.
-    2) Tiêu chí F01:
-       - Đủ 4 tệp _SUCCESS và mã SHA-256 tổng hợp của từng batch khớp nội dung _SUCCESS.
-       - Không có mốc thời gian nào (trừ mốc kế hoạch) vượt quá mốc kết thúc batch / ngày chốt 2018-08-31.
-       - Ở order_reviews: review_score và review_answer_timestamp luôn cùng trống hoặc cùng có giá trị.
-       - 5 bảng tĩnh không xuất hiện ở các batch tăng trưởng (2018-06, 2018-07, 2018-08).
-    """
+    """Đối soát 9 bảng Raw Olist CSV với B-108, SHA-256 trong _SUCCESS và quy tắc F01."""
     print("=== ĐỐI SOÁT DỮ LIỆU RAW OLIST CSV (--verify) ===")
     expected_all = load_batch_row_counts()
     all_valid = True
@@ -549,10 +497,7 @@ def process_olist_csv(
     verify: bool = True,
     clean: bool = True,
 ) -> bool:
-    """
-    Đọc 9 tệp CSV nguồn Olist từ input_dir, chia vào 4 batch trong output_dir,
-    tạo tệp tín hiệu _SUCCESS kèm SHA-256 và đối soát với B-108.
-    """
+    """Chia 9 tệp CSV nguồn Olist vào 4 batch Raw, ghi _SUCCESS và đối soát với B-108."""
     print("=== BẮT ĐẦU CHIA 9 TỆP OLIST CSV VÀO 4 BATCH ===")
     print(f"Nguồn dữ liệu: {input_dir}")
     print(f"Đích lưu trữ:  {output_dir}")

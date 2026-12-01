@@ -1,8 +1,6 @@
 {#
-  dbt/tests/gold_gt01.sql - GT-01: Khóa duy nhất và không rỗng cho mọi bảng Gold (B-417)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, Design Gold v2 - Kiểm thử Gold GT-01)
-  Phủ: 4 dimension, 4 fact và khóa lát cắt của 8 bảng KPI.
+  B-417 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-01: Kiểm tra khóa chính duy nhất và không NULL cho 4 dimension, 4 fact và 8 bảng KPI.
 #}
 
 {{ config(severity='error') }}

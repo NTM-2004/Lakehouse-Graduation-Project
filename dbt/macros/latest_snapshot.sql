@@ -1,14 +1,8 @@
 {#
-  latest_snapshot.sql - Macro chọn bản chụp có batch_seq lớn nhất cho mỗi khóa (B-018)
-  Áp dụng cho orders, order_reviews, leads khi có nhiều bản chụp qua các batch.
-  Quy tắc (Design Bronze, Silver v2):
-  - Bảng Bronze chỉ có batch_id, cần JOIN ref('batch_seq') để lấy batch_seq số nguyên (0 đến 3).
-  - Tuyệt đối không sắp xếp theo chuỗi batch_id vì 'bulk_...' lớn hơn '2018-06'.
-  - Không dùng SELECT * EXCLUDE vì Dremio không hỗ trợ cú pháp này; dùng INNER JOIN max_batch
-    để trả về đúng và đủ các cột của bảng nguồn src.* mà không sinh thêm cột phụ.
-  - Xử lý NULL-safe trên unique key để không loại bỏ nhầm dòng có khóa NULL.
-  - LƯU Ý THỨ TỰ: Macro này LUÔN PHẢI ĐƯỢC GỌI SAU KHI ĐÃ TÁCH REJECT mức 1,
-    đảm bảo dòng lỗi mức 1 vào đúng bảng _rejects trước khi deduplicate.
+  B-018 | Mẫu: M-02 | Chọn bản chụp có batch_seq lớn nhất cho mỗi khóa (orders, order_reviews, leads).
+  Owner: Minh | Reviewer: Kiên
+  - Join batch_seq (0..3) thay vì sort chuỗi batch_id (vì 'bulk_...' > '2018-06').
+  - Join max_batch thay cho SELECT * EXCLUDE (Dremio không hỗ trợ); gọi sau bước tách reject mức 1.
 #}
 
 {% macro latest_snapshot(source_table, unique_key_cols, batch_id_col='batch_id') %}

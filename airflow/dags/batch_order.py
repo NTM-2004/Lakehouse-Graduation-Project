@@ -1,10 +1,6 @@
 """
-airflow/dags/batch_order.py - Quản lý thứ tự batch và Kiểm tra thứ tự (B-502)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Orchestration: Mục II (Tham số, Kiểm tra thứ tự, Quy tắc Thứ tự batch), Mục VI (Batch cuối)
-- Design Build: B-502 (đọc seed dbt/seeds/batch_seq.csv và ops_batch_run)
-- Requirement v3: F11
+B-502 | Quản lý thứ tự batch từ dbt/seeds/batch_seq.csv và kiểm tra điều kiện chạy nối tiếp (F11).
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -46,9 +42,7 @@ def _default_seed_path() -> str:
 
 
 def load_batch_sequence(seed_path: Optional[str] = None) -> List[Tuple[str, int]]:
-    """
-    Đọc danh sách (batch_id, batch_seq) đã sắp xếp tăng dần theo batch_seq từ seed B-014.
-    """
+    """Đọc danh sách (batch_id, batch_seq) tăng dần từ seed batch_seq.csv."""
     path = seed_path or _default_seed_path()
     if not os.path.exists(path):
         return list(DEFAULT_BATCH_SEQUENCE)
@@ -91,11 +85,7 @@ def get_previous_batch_id(batch_id: str, seed_path: Optional[str] = None) -> Opt
 
 
 def resolve_batches(batch_param: str, seed_path: Optional[str] = None) -> List[str]:
-    """
-    Giải tham số batch:
-    - 'tất cả' (hoặc 'all'): mở thành 4 lượt nối tiếp theo batch_seq.
-    - Một tên batch hợp lệ: trả về danh sách gồm đúng 1 batch đó.
-    """
+    """Giải tham số batch: 'tất cả'/'all' -> đủ 4 batch theo thứ tự; hoặc trả về 1 batch hợp lệ."""
     if not batch_param or not str(batch_param).strip():
         raise ValueError("Tham số 'batch' không được để trống.")
 
@@ -115,12 +105,7 @@ def resolve_batches(batch_param: str, seed_path: Optional[str] = None) -> List[s
 
 
 def check_batch_order(batch_id: str, seed_path: Optional[str] = None) -> Dict[str, object]:
-    """
-    Bước Kiểm tra thứ tự (F11):
-    - Batch đầu (bulk_2016-09_2018-05): luôn được phép chạy.
-    - Batch sau: lượt chạy gần nhất của batch liền trước trong ops_batch_run phải có
-      status == 'thành công'. Nếu không, ném RuntimeError để chặn lượt chạy.
-    """
+    """Kiểm tra thứ tự F11: batch đầu luôn chạy được; batch sau yêu cầu batch liền trước đã 'thành công'."""
     prev_batch = get_previous_batch_id(batch_id, seed_path)
     if prev_batch is None:
         return {

@@ -1,7 +1,6 @@
 {#
-  dbt/tests/gold_gt03.sql - GT-03: Mọi khóa ngoại fact -> dimension/fact đích đều truy được (B-419)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, F10, Design Gold v2 - Quan hệ fact - dimension)
+  B-419 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-03: Kiểm tra toàn vẹn khóa ngoại từ 4 bảng fact sang các bảng dimension và fact đích.
 #}
 
 {{ config(severity='error') }}

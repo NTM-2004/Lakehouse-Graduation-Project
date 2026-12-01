@@ -1,12 +1,6 @@
 """
-reference/reference_uc03.py - Tính giá trị tham chiếu KPI UC-03 trực tiếp từ Raw Marketing JSONL (B-434)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Mẫu triển khai: M-12
-Tham chiếu:
-- Requirement v3 (UC-03)
-- Design Bronze, Silver v2 (silver.leads, cờ C1)
-- Design Gold v2 (kpi_lead_month, kpi_lead_origin)
-- Design Deployment (Mục III: Giá trị tham chiếu - độc lập với Bronze, Silver, Gold)
+B-434 | Mẫu: M-12 | Tính giá trị tham chiếu KPI UC-03 trực tiếp từ Raw Marketing JSONL (độc lập với Bronze/Silver/Gold).
+Owner: Hoàng | Reviewer: Minh
 """
 
 import os

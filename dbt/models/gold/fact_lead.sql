@@ -1,12 +1,6 @@
 {#
-  dbt/models/gold/fact_lead.sql - Bảng Fact Gold cho Marketing Funnel (B-407)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Tham chiếu:
-  - Design Gold v2 (Mục III: gold.fact_lead; Mục IV: Xử lý cờ C1; Mục VII: Lead không có seller)
-  - dbt/schema_contract.yml (gold_tables.fact_lead - 8 cột)
-
-  Grain: 1 dòng = 1 lead (mql_id).
-  Không có seller_id (giữ đúng Out of scope: không nối Marketing với đơn hàng).
+  B-407 | Mẫu: M-05 | Owner: Hoàng | Reviewer: Kiên
+  Fact Marketing Funnel: 1 dòng = 1 mql_id; không giữ seller_id (không nối Marketing với đơn hàng).
 #}
 
 {{

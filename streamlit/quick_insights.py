@@ -1,15 +1,7 @@
 """
-streamlit/quick_insights.py - Sinh khối "Nhận định nhanh" từ các bảng KPI đang hiển thị
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Serving: Mục III (Quy tắc hiển thị: Cờ mẫu nhỏ, Không xếp hạng nhóm mẫu nhỏ, Giá trị rỗng)
-- Requirement v3: UC-01, UC-02, UC-03, UC-04, F15
-
-Quy tắc bắt buộc:
-- Chỉ tính toán trên các bảng KPI đang hiển thị trong phạm vi bộ lọc.
-- Không viết cứng ngưỡng mẫu nhỏ trong mã UI: chỉ đọc cột cờ boolean
-  `is_small_sample` (và `is_small_gap_group` cho `score_gap`) từ tầng Gold.
-- Không xếp hạng hay lấy cực trị từ các dòng có cờ mẫu nhỏ.
+Sinh khối "Nhận định nhanh" từ các bảng KPI đang hiển thị (chỉ đọc cờ is_small_sample / is_small_gap_group
+từ tầng Gold, không viết cứng ngưỡng mẫu nhỏ và không xếp hạng nhóm mang cờ).
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations

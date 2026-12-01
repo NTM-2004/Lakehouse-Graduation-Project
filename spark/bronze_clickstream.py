@@ -1,19 +1,7 @@
 """
-spark/bronze_clickstream.py - Tác vụ Spark nạp Raw Clickstream vào Bronze (B-204)
-Tác giả phụ trách: Minh
-Reviewer: Hoàng (theo phân công v1.2)
-Mẫu triển khai: M-10
-Tham chiếu:
-- Requirement v3 (F03, F04)
-- Design Bronze, Silver v2 (Mục III: Nguồn clickstream bronze.clickstream_events)
-- Design Build (B-204)
-
-Quy tắc nghiệp vụ:
-- Đọc raw/clickstream/<batch_id>/access_log.txt
-- Tách bằng regex: amount là số thực (double), event_ts là timestamp, N/A thành NULL
-- Luôn giữ raw_line (nguyên văn dòng log) và is_parsed (boolean)
-- Thêm 3 cột truy vết: batch_id, source_file, ingested_at
-- Ghi đè vào bảng Iceberg hive.bronze.clickstream_events theo partition batch_id
+B-204 | Mẫu: M-10 | Đọc raw/clickstream/<batch>/access_log.txt -> bóc tách trường bằng regex,
+giữ nguyên raw_line + cờ is_parsed -> ghi đè partition vào hive.bronze.clickstream_events.
+Owner: Minh | Reviewer: Hoàng
 """
 
 import os
@@ -27,7 +15,6 @@ from pyspark.sql.functions import (
     to_timestamp,
 )
 
-# Thêm thư mục gốc vào sys.path để import bronze_common
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -54,44 +41,31 @@ def load_bronze_clickstream(
     raw_base_dir: str = "s3a://lakehouse/raw/clickstream",
     target_table: str = "clickstream_events"
 ) -> int:
-    """
-    Thực hiện đọc tệp log thô của batch, bóc tách cấu trúc và nạp vào bảng Iceberg tầng Bronze.
-    Trả về số dòng đã xử lý.
-    """
+    """Đọc tệp log của batch, bóc tách bằng regex và ghi đè vào bảng Bronze Iceberg."""
     print(f"=== BẮT ĐẦU NẠP BRONZE CLICKSTREAM CHO BATCH: {batch_id} ===")
     source_file_name = "access_log.txt"
     raw_path = os.path.join(raw_base_dir, batch_id, source_file_name).replace("\\", "/")
 
     print(f"Đường dẫn đọc dữ liệu: {raw_path}")
 
-    # Đọc tệp văn bản dưới dạng raw_line
+    # Đọc dạng text để giữ nguyên văn raw_line phục vụ truy vết và reject ở Silver
     raw_df = spark.read.text(raw_path).withColumnRenamed("value", "raw_line")
 
-    # Bóc tách các trường bằng biểu thức chính quy (Regex)
     parsed_df = raw_df.select(
         col("raw_line"),
-        # Nhóm 1: event_ts
         regexp_extract(col("raw_line"), LOG_REGEX, 1).alias("ts_str"),
-        # Nhóm 2: user_id
         regexp_extract(col("raw_line"), LOG_REGEX, 2).alias("user_id"),
-        # Nhóm 3: session_id
         regexp_extract(col("raw_line"), LOG_REGEX, 3).alias("session_id"),
-        # Nhóm 4: order_id
         regexp_extract(col("raw_line"), LOG_REGEX, 4).alias("order_id_raw"),
-        # Nhóm 5: event_type
         regexp_extract(col("raw_line"), LOG_REGEX, 5).alias("event_type"),
-        # Nhóm 6: product_id
         regexp_extract(col("raw_line"), LOG_REGEX, 6).alias("product_id_raw"),
-        # Nhóm 7: amount
         regexp_extract(col("raw_line"), LOG_REGEX, 7).alias("amount_raw"),
-        # Nhóm 8: outcome
         regexp_extract(col("raw_line"), LOG_REGEX, 8).alias("outcome_raw")
     )
 
-    # Đánh giá is_parsed: true nếu khớp toàn bộ regex và có timestamp
     is_parsed_expr = (col("ts_str") != "") & (col("session_id") != "") & (col("user_id") != "")
 
-    # Chuẩn hóa giá trị: N/A thành NULL, ép kiểu amount sang double, ép kiểu event_ts sang timestamp
+    # Đổi giá trị chuỗi "N/A" thành NULL; chỉ ép kiểu amount và event_ts, các cột khác giữ STRING
     clean_df = parsed_df.select(
         col("user_id"),
         col("session_id"),
@@ -105,14 +79,11 @@ def load_bronze_clickstream(
         is_parsed_expr.alias("is_parsed")
     )
 
-    # Thêm 3 cột truy vết bắt buộc theo F03
     bronze_df = add_audit_columns(clean_df, batch_id=batch_id, source_file=source_file_name)
 
-    # Đảm bảo schema bronze đã tồn tại trong catalog và trỏ thẳng vào s3a://lakehouse/bronze
     warehouse_base = os.getenv("WAREHOUSE_PATH", "s3a://lakehouse/").rstrip("/")
     spark.sql(f"CREATE DATABASE IF NOT EXISTS hive.bronze LOCATION '{warehouse_base}/bronze'")
 
-    # Đảm bảo bảng Iceberg được tạo với partition batch_id nếu chưa có
     spark.sql("""
         CREATE TABLE IF NOT EXISTS hive.bronze.clickstream_events (
             user_id STRING,
@@ -134,10 +105,9 @@ def load_bronze_clickstream(
         TBLPROPERTIES ('write.format.default'='parquet')
     """)
 
-    # Ghi đè vào partition của batch hiện tại
     write_bronze_iceberg(bronze_df, table_name=target_table, partition_col="batch_id")
 
-    # Đếm trực tiếp từ partition Iceberg vừa ghi để tránh đọc & chạy lại regex lần 2 trên Raw
+    # Đếm trực tiếp từ partition Iceberg vừa ghi để tránh quét và chạy regex lại trên Raw
     row_count = (
         spark.table(f"hive.bronze.{target_table}")
         .filter(col("batch_id") == batch_id)

@@ -1,18 +1,7 @@
 """
-reference/measure_performance.py - Đo hiệu năng Q1..Q5 hai chế độ qua Arrow Flight SQL (B-703)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Requirement v3: Hiệu năng truy vấn (1 lần làm nóng + 5 lần chạy, trung vị, ngưỡng 10s / 3s / >= 2x ở >= 3/5 truy vấn)
-- Design Serving: Mục IV (Cách đo, Ghi nhận kết quả đo)
-- Design Build: B-703
-
-Quy tắc bắt buộc:
-- Đường đo: qua Arrow Flight SQL thông qua streamlit/dremio_client.py (cùng đường với Streamlit).
-- Thời gian tính từ lúc gửi truy vấn đến lúc nhận đủ kết quả (DataFrame đầy đủ).
-- Mỗi truy vấn chạy 1 lần làm nóng (không tính vào kết quả), sau đó chạy 5 lần đo và lấy trung vị.
-- Đo hai chế độ: Không có Reflection và Có Reflection.
-- Ghi đầy đủ các trường của Bảng kết quả đo theo Design Serving:
-  Truy vấn | Chế độ | Các lần chạy (s) | Trung vị (s) | Tăng tốc (x) | Kết quả | Tổng hợp.
+B-703 | Đo hiệu năng Q1..Q5 qua Arrow Flight SQL ở 2 chế độ (không Reflection và có Reflection):
+mỗi truy vấn chạy 1 lần làm nóng + 5 lần đo lấy trung vị và xuất bảng kết quả so với ngưỡng 10s / 3s / >= 2x.
+Owner: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations

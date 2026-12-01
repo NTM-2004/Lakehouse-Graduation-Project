@@ -1,19 +1,7 @@
 """
-reference/reference_common.py - Thư viện dùng chung cho chương trình tham chiếu và so sánh (B-432)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Tham chiếu:
-- Design Deployment (Mục III: Giá trị tham chiếu)
-- Design Serving (Mục II: So khớp với Spark; Tiêu chí hòa Q2)
-- Design Build v1.2 (B-432, đã gộp compare_common)
-
-Chức năng:
-- Hằng số thứ tự batch (batch_seq), ngày chốt (2018-08-31), danh sách 24 tháng dim_date
-- Đọc tệp Raw CSV / JSONL / Clickstream và chọn bản chụp có batch_seq lớn nhất theo khóa
-- Tính chênh lệch ngày lịch nguyên (bỏ phần giờ ở cả hai vế)
-- Hàm chia an toàn (mẫu số = 0 -> None)
-- Ghi/đọc tệp reference/reference_values.csv chuẩn hóa
-- Hàm so sánh kết quả theo khóa lát cắt, làm tròn tỷ lệ đến 4 chữ số thập phân (So khớp với Spark)
-  và tiêu chí hòa Q2 (doanh thu giảm dần, hòa thì seller_id tăng dần)
+B-432 | Thư viện dùng chung cho chương trình tính giá trị tham chiếu từ Raw và đối chiếu:
+đọc Raw theo batch_seq lớn nhất, chênh lệch ngày lịch, chia an toàn, đọc/ghi reference_values.csv và so khớp theo khóa.
+Owner: Hoàng | Reviewer: Minh
 """
 
 import csv

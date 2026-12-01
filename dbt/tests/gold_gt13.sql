@@ -1,13 +1,6 @@
 {#
-  dbt/tests/gold_gt13.sql - GT-13: Phễu chặt (B-429)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-07
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-13, Tỷ lệ chuyển bước phễu)
-
-  Kiểm tra:
-  - Ở mọi dòng của gold.kpi_funnel_day và gold.kpi_funnel_month:
-    n_reach_home >= n_reach_view >= n_reach_cart >= n_reach_purchase >= 0
-    và n_sessions >= n_reach_home.
+  B-429 | Mẫu: M-07 | Owner: Minh | Reviewer: Hoàng | Mức: error
+  GT-13: Kiểm tra tính đơn điệu phễu chặt (n_sessions >= home >= view >= cart >= purchase >= 0) ở kpi_funnel_day và kpi_funnel_month.
 #}
 
 {{ config(severity='error') }}

@@ -1,14 +1,6 @@
 """
-streamlit/report_exporter.py - Xuất báo cáo đơn giản (Markdown & HTML) từ trang Dashboard Streamlit
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Serving: Mục III (Dashboard ba trang, Quy tắc hiển thị, Executive Summary)
-- Requirement v3: F14, F15
-
-Chức năng:
-- Gộp thông tin bộ lọc, Nhận định nhanh (tự động), Executive Summary (AI nếu đã sinh),
-  bảng số liệu KPI đang hiển thị, cùng Cách tính KPI & Ghi chú giới hạn thành tệp `.md` hoặc `.html`.
-- Chỉ dùng thư viện chuẩn Python và pandas (không phụ thuộc trình tạo PDF ngoài).
+Xuất báo cáo dạng Markdown (.md) và HTML (.html, hỗ trợ Ctrl+P lưu PDF) từ dữ liệu KPI đang hiển thị.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations

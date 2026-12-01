@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
 <configuration>
-    <!-- B-009: Hive Metastore Service Configuration | Owner: Minh | Reviewer: Hoàng -->
-    <!-- Kết nối Metastore PostgreSQL DB (user/password truyền qua SERVICE_OPTS trong docker-compose.yml từ .env) -->
+    <!-- B-009: Cấu hình Hive Metastore | Owner: Minh | Reviewer: Hoàng -->
+    <!-- User/password Postgres truyền qua SERVICE_OPTS trong docker-compose.yml -->
     <property>
         <name>javax.jdo.option.ConnectionURL</name>
         <value>jdbc:postgresql://hive-metastore-db:5432/metastore</value>
@@ -12,13 +12,13 @@
         <value>org.postgresql.Driver</value>
     </property>
 
-    <!-- Thư mục warehouse mặc định trên MinIO (tránh Dremio rơi về file:/user/hive/warehouse/) -->
+    <!-- Trỏ warehouse về MinIO để Dremio không rơi về đường dẫn cục bộ -->
     <property>
         <name>hive.metastore.warehouse.dir</name>
         <value>s3a://lakehouse/</value>
     </property>
 
-    <!-- Tích hợp S3A / MinIO (đọc khóa từ biến môi trường AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, đồng bộ spark-defaults.conf) -->
+    <!-- Kết nối MinIO qua S3A (đọc key từ biến môi trường AWS_*) -->
     <property>
         <name>fs.s3a.endpoint</name>
         <value>http://minio:9000</value>
@@ -40,7 +40,6 @@
         <value>org.apache.hadoop.fs.s3a.S3AFileSystem</value>
     </property>
 
-    <!-- Schema verification & auto creation -->
     <property>
         <name>hive.metastore.schema.verification</name>
         <value>false</value>

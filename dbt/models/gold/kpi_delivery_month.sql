@@ -1,15 +1,6 @@
 {#
-  dbt/models/gold/kpi_delivery_month.sql - Bảng KPI UC-02 theo tháng mua (B-411)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-02: Thời gian giao TB, Tỷ lệ giao trễ, Điểm đánh giá TB, Thời gian vận chuyển, Chênh lệch điểm do giao trễ, Đơn quá hạn chưa giao; Mẫu nhỏ)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-02; Mục VII: Quan sát của cờ mẫu nhỏ, Tháng không có đơn)
-  - dbt/schema_contract.yml (gold_tables.kpi_delivery_month - 23 cột)
-
-  Lát cắt: year_month (mọi tháng trong dim_date, 24 dòng kể cả tháng không có đơn).
-  Cờ mẫu nhỏ: tháng dưới 100 đơn hợp lệ HOẶC dưới 30 đơn đã giao (n_obs = n_delivered).
-  Cờ nhóm giao trễ (is_small_gap_group): n_scored_on_time < 30 HOẶC n_scored_late < 30.
+  B-411 | Mẫu: M-06 | Owner: Kiên | Reviewer: Minh
+  KPI giao hàng UC-02 theo tháng mua (đủ mọi tháng trong dim_date); mẫu nhỏ khi < 100 đơn hợp lệ hoặc < 30 đơn đã giao.
 #}
 
 {{

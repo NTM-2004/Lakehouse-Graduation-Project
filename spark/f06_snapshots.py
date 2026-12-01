@@ -1,19 +1,7 @@
 """
-spark/f06_snapshots.py - Kịch bản nghiệm thu F06: Iceberg Time Travel & Snapshot Rollback (B-206)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Requirement v3: F06 (Time Travel - 5 bước nghiệm thu)
-- Design Bronze, Silver v2: Mục V (F06: bảng có dữ liệu ở bulk và 2018-06, chạy trên bảng thử ngoài DAG)
-- Design Build: B-206
-
-5 bước nghiệm thu F06:
-1. Nạp bulk vào bảng thử; ghi snapshot S1 và số dòng.
-2. Nạp 2018-06 vào bảng thử; ghi snapshot S2; xác nhận số dòng tăng đúng bằng số dòng batch 2018-06.
-3. Truy vấn tại S1 theo mã snapshot (VERSION AS OF) và theo thời điểm (TIMESTAMP AS OF);
-   xác nhận số dòng bằng bước 1; liệt kê lịch sử snapshot.
-4. Khôi phục bảng thử về S1 (rollback_to_snapshot); xác nhận số dòng bằng bước 1;
-   nạp lại 2018-06 để trở về trạng thái bước 2.
-5. Làm mới metadata bảng thử trên Dremio REST API và xác nhận Dremio đọc đúng số dòng hiện hành.
+B-206 | Kịch bản kiểm chứng Iceberg Time Travel & Rollback (F06) trên bảng thử riêng ngoài DAG:
+nạp bulk (S1) -> nạp 2018-06 (S2) -> truy vấn VERSION/TIMESTAMP AS OF S1 -> rollback về S1 -> nạp lại và kiểm tra trên Dremio.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -120,7 +108,7 @@ def run_f06(
                 f"và {BATCH_2018_06} ({expected_b06})."
             )
 
-        # ---------------- BƯỚC 1: Nạp bulk -> Snapshot S1 ----------------
+        # Bước 1: Nạp bulk -> ghi nhận snapshot S1
         print(f"=== F06 BƯỚC 1: Nạp {BATCH_BULK} vào bảng thử {dst_full} ===")
         (
             bulk_df.writeTo(dst_full)
@@ -140,7 +128,7 @@ def run_f06(
         # Chờ 2 giây để timestamp giữa S1 và S2 tách biệt rõ ràng cho truy vấn TIMESTAMP AS OF
         time.sleep(2)
 
-        # ---------------- BƯỚC 2: Nạp 2018-06 -> Snapshot S2 ----------------
+        # Bước 2: Nạp 2018-06 -> ghi nhận snapshot S2
         print(f"=== F06 BƯỚC 2: Nạp thêm {BATCH_2018_06} vào {dst_full} ===")
         b06_df.writeTo(dst_full).overwritePartitions()
         snaps_2 = spark.sql(
@@ -154,7 +142,7 @@ def run_f06(
         )
         print(f"  [OK] S2={s2_id} | committed_at={s2_ts} | rows={count_s2:,} (+{expected_b06:,})")
 
-        # ---------------- BƯỚC 3: Time Travel tại S1 theo mã & theo thời điểm ----------------
+        # Bước 3: Time Travel về S1 theo snapshot_id và timestamp
         print("=== F06 BƯỚC 3: Truy vấn Time Travel tại S1 & liệt kê lịch sử snapshot ===")
         count_by_version = spark.sql(
             f"SELECT COUNT(*) AS c FROM {dst_full} VERSION AS OF {s1_id}"
@@ -172,7 +160,7 @@ def run_f06(
             truncate=False
         )
 
-        # ---------------- BƯỚC 4: Rollback về S1 rồi nạp lại 2018-06 ----------------
+        # Bước 4: Rollback về S1 rồi nạp lại 2018-06
         print("=== F06 BƯỚC 4: Khôi phục bảng về S1 rồi nạp lại 2018-06 ===")
         spark.sql(f"CALL hive.system.rollback_to_snapshot('bronze.{test_table}', {s1_id})")
         count_after_rollback = spark.sql(f"SELECT COUNT(*) AS c FROM {dst_full}").collect()[0]["c"]
@@ -188,7 +176,7 @@ def run_f06(
         )
         print(f"  [OK] Sau nạp lại {BATCH_2018_06}: {count_after_replay:,} dòng (khớp bước 2)")
 
-        # ---------------- BƯỚC 5: Xác nhận Dremio đọc đúng sau làm mới metadata ----------------
+        # Bước 5: Làm mới metadata và đối chiếu số dòng trên Dremio
         if skip_dremio:
             print("=== F06 BƯỚC 5: Bỏ qua kiểm tra Dremio (--skip_dremio) ===")
         else:

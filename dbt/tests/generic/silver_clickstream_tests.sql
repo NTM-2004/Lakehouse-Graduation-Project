@@ -1,8 +1,6 @@
 {#
-  silver_clickstream_tests.sql - Các kiểm thử generic chuyên biệt cho Silver Clickstream (B-320)
-  Tham chiếu:
-  - Design Bronze, Silver v2: Mục I (Cột bắt buộc & Kiểm thử chung), Mục IV (silver.clickstream_events)
-  - Requirement v3: F08, F09
+  B-320 | Owner: Minh | Reviewer: Hoàng
+  Các kiểm thử generic cho tầng Silver Clickstream (reject, cutoff, đơn mồ côi, đối chiếu tiền purchase và AN-15).
 #}
 
 {% test reject_count_zero(model) %}
@@ -20,11 +18,7 @@
 
 
 {% test clickstream_order_orphans_exceed_expected(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (Ngoại lệ: log -> đơn):
-    - Batch giữa: không được vượt số kỳ vọng trong seed orphan_expected (3 / 8 / 20).
-    - Batch cuối (2018-08): số kỳ vọng = 0, bất kỳ mồ côi nào > 0 đều là lỗi mức error.
-  #}
+  {# ERROR: Batch giữa: không được vượt số kỳ vọng trong seed orphan_expected (3 / 8 / 20).; Batch cuối (2018-08): số kỳ vọng = 0, bất kỳ mồ côi nào > 0 đều là lỗi mức error. #}
   {% set cur_batch = var('batch_id', var('final_batch_id', '2018-08')) %}
   {% if cur_batch == 'bulk_2016-09_2018-05' %}
     {% set expected_col = 'bulk_2016_09_2018_05' %}
@@ -59,11 +53,7 @@
 
 
 {% test clickstream_order_orphans_middle_warn(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (Ngoại lệ: log -> đơn):
-    - Chỉ cảnh báo ở batch giữa khi có bản ghi mồ côi trong ngưỡng kỳ vọng (0 < actual <= expected).
-    - Ở batch cuối (2018-08), kiểm thử mức error ở trên đã chặn mọi trường hợp > 0.
-  #}
+  {# WARN: Chỉ cảnh báo ở batch giữa khi có bản ghi mồ côi trong ngưỡng kỳ vọng (0 < actual <= expected).; Ở batch cuối (2018-08), kiểm thử mức error ở trên đã chặn mọi trường hợp > 0. #}
   {% if is_middle_batch() %}
     {% set cur_batch = var('batch_id', var('final_batch_id', '2018-08')) %}
     {% if cur_batch == 'bulk_2016-09_2018-05' %}
@@ -101,10 +91,7 @@
 
 
 {% test clickstream_purchase_amount_matches_order(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (silver.clickstream_events):
-    Giá trị purchase (amount) bằng tổng price của đơn trong silver.order_items.
-  #}
+  {# WARN: Giá trị purchase (amount) bằng tổng price của đơn trong silver.order_items. #}
   WITH purchase_events AS (
     SELECT
       event_id,
@@ -135,12 +122,7 @@
 
 
 {% test clickstream_an15_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (Kiểm thử đếm theo AN):
-    Chỉ chạy sau batch cuối (2018-08):
-    - Số phiên có cờ E1 khớp an_expected (AN-15, E1 = 453)
-    - Số sự kiện có cờ E2 khớp an_expected (AN-15, E2 = 6)
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08):; Số phiên có cờ E1 khớp an_expected (AN-15, E1 = 453); Số sự kiện có cờ E2 khớp an_expected (AN-15, E2 = 6) #}
   {% if is_final_batch() %}
     WITH actual_counts AS (
       SELECT

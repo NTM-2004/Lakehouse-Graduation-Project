@@ -1,11 +1,7 @@
 """
-airflow/dags/dbt_runner.py - Điều phối chạy dbt build cho Silver và Gold (B-504)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Trạng thái giao diện: Tạm (T-03: dbt-dremio ghi Iceberg vào nguồn Hive)
-Tham chiếu:
-- Design Orchestration: Bước Silver, Bước Gold, Mục IV (failed_model, rows_out), Độ tin cậy Mức 1
-- Design Build: B-504, Mục IV (Luồng dựng Gold: dimension -> fact -> KPI + GT-01..GT-15)
-- Requirement v3: F05, F08, F10, F11, F12
+B-504 | Điều phối chạy dbt build cho Silver (kèm seed) và Gold (dimension -> fact -> KPI + GT-01..15),
+trích xuất failed_model khi lỗi và tính tổng rows_out qua Dremio REST API.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -91,9 +87,7 @@ def _resolve_target_dir(project_dir: str = DBT_PROJECT_DIR) -> str:
 
 
 def _extract_failed_model(project_dir: str = DBT_PROJECT_DIR) -> Optional[str]:
-    """
-    Đọc run_results.json trong thư mục target của dbt để trích xuất tên model dbt đầu tiên gây lỗi (error/fail).
-    """
+    """Đọc run_results.json để lấy tên model dbt đầu tiên gây lỗi (ghi vào ops_batch_run)."""
     target_dir = _resolve_target_dir(project_dir=project_dir)
     results_path = os.path.join(target_dir, "run_results.json")
     manifest_path = os.path.join(target_dir, "manifest.json")
@@ -175,12 +169,7 @@ def run_dbt_silver(
     project_dir: str = DBT_PROJECT_DIR,
     profiles_dir: str = DBT_PROFILES_DIR,
 ) -> Dict[str, Any]:
-    """
-    Bước Silver (B-301 đến B-323):
-    - Hỗ trợ công tắc gây lỗi cố ý cho kịch bản kiểm thử F11.
-    - Nạp seed cần thiết (B-014..B-017).
-    - Chạy dbt build --select path:models/silver --fail-fast, truyền batch_id.
-    """
+    """Chạy dbt build nạp seed + tầng Silver (--fail-fast); hỗ trợ công tắc mô phỏng lỗi F11."""
     sim_model = (simulate_fail_model or os.getenv("LAKEHOUSE_SIMULATE_DBT_FAILURE", "")).strip()
     if sim_model and sim_model.startswith("silver."):
         target = sim_model.split(".", 1)[1]
@@ -189,11 +178,8 @@ def run_dbt_silver(
             failed_model=target,
         )
 
-    # Gộp seed + Silver trong 1 lệnh dbt build để bỏ 1 lần khởi động/parse CLI (vẫn giữ --no-partial-parse).
-    # Loại trừ gold_gt* khỏi bước Silver vì một số test Gold (vd: gold_gt04, gt05, gt07, gt08)
-    # tham chiếu cả bảng Silver lẫn Gold; chúng sẽ chạy ở bước run_dbt_gold sau khi Gold được dựng.
-    # Ở 3 batch tăng trưởng (2018-06..08), bỏ dựng lại 9 model tĩnh (5 bảng tĩnh + 4 rejects tĩnh)
-    # vì dữ liệu của chúng chỉ có ở batch bulk và không đổi qua các batch sau.
+    # Loại trừ gold_gt* vì chúng đọc cả Gold (sẽ chạy ở run_dbt_gold);
+    # ở các batch tăng trưởng bỏ dựng lại 5 bảng tĩnh (dữ liệu chỉ có ở bulk)
     excludes = ["gold_gt*"]
     if batch_id != BULK_BATCH_ID:
         excludes.extend(SILVER_STATIC_MODELS)
@@ -272,11 +258,7 @@ def _query_dremio_tables_row_count(
 
 
 def compute_rows_out() -> int:
-    """
-    Tính rows_out theo Design Orchestration & Design Build (B-504):
-    Tổng số dòng của tất cả bảng Silver (11 bảng) và bảng Gold (16 bảng).
-    Gom thành 2 câu SQL (1 câu Silver + 1 câu Gold) để tránh 27 lần poll REST API lẻ.
-    """
+    """Tính tổng số dòng 11 bảng Silver + 16 bảng Gold qua 2 câu SQL gộp trên Dremio REST API."""
     host = os.getenv("DREMIO_HOST", "dremio")
     port = os.getenv("DREMIO_PORT", "9047")
     user = os.getenv("DREMIO_ADMIN_USER", "").strip()
@@ -306,13 +288,7 @@ def run_dbt_gold(
     project_dir: str = DBT_PROJECT_DIR,
     profiles_dir: str = DBT_PROFILES_DIR,
 ) -> Dict[str, Any]:
-    """
-    Bước Gold (B-401 đến B-431) theo đúng 3 chặng trong Design Build (R241-R243):
-    1. Dimension (B-401..B-404) kèm kiểm thử trực tiếp
-    2. Fact (B-405..B-408) kèm kiểm thử trực tiếp
-    3. 8 bảng KPI (B-409..B-416) và kiểm thử liên bảng GT-01..GT-15 (B-417..B-431)
-    Sau đó tính tổng dòng rows_out (Silver + Gold). Nếu lỗi trước khi dựng xong -> rows_out là None.
-    """
+    """Dựng Gold theo 3 chặng (dimension -> fact -> KPI + GT-01..15) và tính tổng rows_out."""
     sim_model = (simulate_fail_model or os.getenv("LAKEHOUSE_SIMULATE_DBT_FAILURE", "")).strip()
     if sim_model and sim_model.startswith("gold."):
         target = sim_model.split(".", 1)[1]

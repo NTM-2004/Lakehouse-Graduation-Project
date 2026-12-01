@@ -1,10 +1,6 @@
 {#
-  dbt/tests/gold_gt12.sql - GT-12: Thành phần cộng được của 8 bảng KPI khớp fact (B-428)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, Design Gold v2 - Kiểm thử Gold GT-12)
-  Kiểm tra:
-  - Tổng mỗi thành phần cộng được qua mọi dòng của từng bảng KPI bằng giá trị tính trực tiếp từ fact.
-  - Hai bảng KPI cùng UC cho cùng tổng toàn quốc.
+  B-428 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-12: Đối chiếu tổng các chỉ số cộng được của 8 bảng KPI khớp với bảng fact và khớp nhau giữa 2 bảng cùng UC.
 #}
 
 {{ config(severity='error') }}

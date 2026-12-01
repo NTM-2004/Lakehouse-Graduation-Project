@@ -1,7 +1,6 @@
 {#
-  dbt/tests/gold_gt15.sql - GT-15: dim_date liên tục từ ngày đầu đến ngày chốt, không thiếu ngày (B-431)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F10, Design Gold v2 - Kiểm thử Gold GT-15)
+  B-431 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-15: Kiểm tra dim_date liên tục từng ngày từ ngày đầu đến ngày chốt, không thiếu ngày.
 #}
 
 {{ config(severity='error') }}

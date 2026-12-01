@@ -6,17 +6,8 @@
 }}
 
 {#
-  silver.clickstream_rejects - Bảng bản ghi lỗi mức 1 của Clickstream (B-320)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-03 (ngoại lệ đặt tên: clickstream_rejects theo Design Bronze, Silver v2)
-  Tham chiếu:
-  - Design Bronze, Silver v2: Mục I (Cột bắt buộc mức 1 và bảng reject), Mục IV (silver.clickstream_events)
-  - Requirement v3: F08, F09, F17
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc của silver.clickstream_events):
-  - Dòng không đọc được (is_parsed IS NULL hoặc is_parsed = false)
-  - Hoặc thiếu session_id, event_ts, event_type, user_id
-  - Giữ toàn bộ các cột tầng Bronze của dòng và thêm cột reject_reason ở cuối.
+  B-320 | Mẫu: M-03 | Owner: Minh | Reviewer: Hoàng
+  Bảng reject mức 1 của Clickstream: giữ toàn bộ cột Bronze + reject_reason cho dòng is_parsed=false hoặc thiếu khóa bắt buộc.
 #}
 
 WITH bronze_src AS (

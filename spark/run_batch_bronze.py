@@ -1,17 +1,7 @@
 """
-spark/run_batch_bronze.py - Điểm vào gộp 3 tác vụ nạp Bronze trong cùng 1 SparkSession (B-503)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Build: B-503, B-202 (bronze_csv), B-203 (bronze_marketing), B-204 (bronze_clickstream)
-- Requirement v3: F03, F04, R137 (trần RAM container spark 2048M)
-
-Mục đích tối ưu:
-- Giữ nguyên hoàn toàn 3 module nạp nguồn tách biệt theo phân công nhóm (Kiên, Hoàng, Minh).
-- Khởi tạo duy nhất 1 SparkSession (1 JVM) cho mỗi batch rồi gọi tuần tự:
-  1. load_bronze_csv (B-202)
-  2. load_bronze_marketing (B-203)
-  3. load_bronze_clickstream (B-204)
-- Cắt 2 lần khởi động JVM + tải JAR Iceberg/S3A lặp lại mỗi batch mà không tăng áp lực RAM.
+B-503 | Gộp 3 tác vụ nạp Raw -> Bronze (CSV, Marketing, Clickstream) chạy tuần tự trong 1 SparkSession
+để tránh khởi động JVM và tải JAR lặp lại 3 lần mỗi batch (giữ RAM dưới giới hạn 2048M).
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations

@@ -1,18 +1,7 @@
 """
-streamlit/executive_summary.py - Sinh Executive Summary từ bảng KPI đang hiển thị qua Gemini API (B-604)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Serving: Mục III (Executive Summary), Mục VI (Executive Summary: đầu vào, Gọi Gemini lỗi)
-- Design Build: B-604
-- Requirement v3: Tech stack (8. GenAI Integration), Quản lý bí mật
-
-Quy tắc bắt buộc:
-- Chỉ sinh khi người dùng bấm nút.
-- Đầu vào: CHỈ các dòng bảng KPI đang hiển thị trong phạm vi bộ lọc, kèm ghi chú giới hạn
-  và cờ mẫu nhỏ (is_small_sample / is_small_gap_group). Không gửi dữ liệu đơn/phiên/lead hay định danh.
-- Tên model (GEMINI_MODEL) và khóa API (GEMINI_API_KEY) đọc qua biến môi trường.
-- Kết quả hiển thị kèm nhãn do AI tạo.
-- Khi lỗi: hiển thị thông báo lỗi, không thử lại tự động; dashboard KPI vẫn dùng bình thường.
+B-604 | Sinh Executive Summary qua Google Gemini API từ đúng các dòng KPI đang hiển thị
+(kèm cờ mẫu nhỏ và ghi chú giới hạn); chỉ gọi khi người dùng bấm nút và không tự retry khi lỗi.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -34,10 +23,7 @@ GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "60"))
 
 
 def _serialize_kpi_table_for_prompt(df: pd.DataFrame) -> Dict[str, object]:
-    """
-    Chuyển toàn bộ các dòng KPI đang hiển thị trong bộ lọc sang định dạng bảng cột gọn
-    {"columns": [...], "rows": [[...]]} để giảm ~4-5 lần kích thước JSON mà vẫn giữ đủ 100% dòng.
-    """
+    """Đóng gói bảng KPI dạng {"columns": [...], "rows": [[...]]} để giảm kích thước JSON mà vẫn giữ đủ 100% dòng."""
     if df is None or df.empty:
         return {"columns": [], "rows": []}
 
@@ -109,10 +95,7 @@ def generate_executive_summary(
     kpi_tables: Dict[str, pd.DataFrame],
     uc_list: Iterable[str],
 ) -> str:
-    """
-    Gọi Google Gemini API để sinh Executive Summary (không tự động thử lại khi lỗi).
-    Đọc bắt buộc GEMINI_API_KEY và GEMINI_MODEL từ biến môi trường (không viết cứng tên model).
-    """
+    """Gọi Gemini API (đọc GEMINI_API_KEY và GEMINI_MODEL từ .env, không tự retry khi lỗi)."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     model_name = os.getenv("GEMINI_MODEL", "").strip()
 
@@ -150,12 +133,7 @@ def render_executive_summary_section(
     kpi_tables: Dict[str, pd.DataFrame],
     uc_list: Iterable[str],
 ) -> None:
-    """
-    Hiển thị khối phân tích và báo cáo cuối trang Streamlit:
-    1. Nhận định nhanh tự động (rule-based, chỉ xét nhóm đủ mẫu).
-    2. Executive Summary (AI — Google Gemini): chỉ gọi API khi người dùng bấm nút.
-    3. Xuất file báo cáo đơn giản (.md và .html).
-    """
+    """Hiển thị khối cuối trang: Nhận định nhanh, nút sinh Executive Summary (AI) và tải báo cáo .md/.html."""
     uc_items = list(uc_list)
     insights_list = quick_insights.render_quick_insights(page_key, kpi_tables)
 

@@ -1,11 +1,6 @@
 {#
-  dbt/tests/gold_gt05.sql - GT-05: Tổng tiền Gold khớp Silver (B-421)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, Design Gold v2 - Kiểm thử Gold GT-05)
-  Kiểm tra:
-  - SUM(fact_order_item.price) = SUM(silver.order_items.price)
-  - SUM(fact_order.order_revenue) = SUM(silver.order_items.price)
-  - SUM(fact_session.purchase_amount) = SUM(silver.clickstream_events.amount) (sự kiện purchase)
+  B-421 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-05: Đối chiếu tổng doanh thu đơn hàng, dòng hàng và giá trị purchase ở Gold khớp với Silver.
 #}
 
 {{ config(severity='error') }}

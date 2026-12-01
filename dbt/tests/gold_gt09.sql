@@ -1,14 +1,6 @@
 {#
-  dbt/tests/gold_gt09.sql - GT-09: Chọn đánh giá cho gold.fact_order (B-425)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-07
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-09; Requirement v3 - Đánh giá)
-
-  Kiểm tra:
-  1. Mỗi đơn tối đa một dòng / một review_score trong gold.fact_order.
-  2. Đơn có review_score IS NOT NULL thì phải có đánh giá đã trả lời, có điểm và không mang cờ R2 ở silver.order_reviews.
-  3. Đơn có ít nhất một đánh giá đủ điều kiện ở silver.order_reviews thì review_score ở gold.fact_order không được NULL.
-  4. Điểm review_score khớp đánh giá được chọn theo thứ tự giảm dần (review_answer_timestamp, review_creation_date, review_id).
+  B-425 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Kiên | Mức: error
+  GT-09: Kiểm tra ràng buộc thời gian chốt deal và điều kiện đủ 30 ngày quan sát trên fact_lead và bảng KPI Marketing.
 #}
 
 {{ config(severity='error') }}

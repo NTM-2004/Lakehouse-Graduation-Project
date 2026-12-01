@@ -1,13 +1,6 @@
 {#
-  dbt/tests/gold_gt08.sql - GT-08: Cờ loại khỏi KPI (D1, D2, D4 và C1) (B-424)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-07
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-08; Bảng tra cờ)
-
-  Kiểm tra:
-  1. Không đơn nào ở silver.orders mang cờ D1, D2 hoặc D4 mà gold.fact_order.is_delivered_order = true.
-  2. Số lead có is_close_time_excluded = true ở gold.fact_lead bằng đúng số lead mang cờ C1 ở silver.leads
-     (và kiểm tra khớp từng bản ghi mql_id giữa fact_lead và silver.leads).
+  B-424 | Mẫu: M-07 | Owner: Kiên | Reviewer: Minh | Mức: error
+  GT-08: Đảm bảo đơn mang cờ D1/D2/D4 không được tính là đơn đã giao và lead mang cờ C1 bị loại khỏi thời gian chốt deal.
 #}
 
 {{ config(severity='error') }}

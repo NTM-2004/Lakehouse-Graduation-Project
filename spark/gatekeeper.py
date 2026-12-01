@@ -1,17 +1,7 @@
 """
-spark/gatekeeper.py - Tác vụ Spark Gatekeeper đối soát số dòng Bronze với Raw và B-108 (B-205)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Design Bronze, Silver v2: Mục V (Bước 3. Gatekeeper)
-- Design Build: B-205, Mục IV (Luồng chạy một batch - Bước 4)
-- Requirement v3: F03, F11, F12
-
-Quy tắc nghiệp vụ:
-- So số dòng đủ 11 bảng Bronze của batch_id với:
-  (1) Số dòng thực tế đọc từ Raw trên MinIO (bỏ qua thư mục _excluded/)
-  (2) Số dòng kỳ vọng trong raw_prep/batch_row_counts.csv (B-108)
-- Nếu cả 11 bảng đều khớp: in rõ ROWS_IN=<tổng_dòng_bronze_batch> và thoát mã 0.
-- Nếu bất kỳ bảng nào lệch: in chi tiết ra stderr và thoát mã 1 (để Airflow thử lại).
+B-205 | Đối soát số dòng 11 bảng Bronze của batch_id với Raw trên MinIO và bảng chuẩn B-108;
+khớp thì in ROWS_IN=<tổng> và thoát 0, lệch thì thoát 1 để Airflow dừng hoặc thử lại.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations
@@ -125,10 +115,7 @@ def run_gatekeeper(
     raw_base_dir: str = "s3a://lakehouse/raw",
     counts_csv_path: str | None = None,
 ) -> Tuple[bool, int, List[Dict[str, object]]]:
-    """
-    Đối soát đủ 11 bảng Bronze với Raw và batch_row_counts.csv cho batch_id.
-    Trả về (all_passed, total_rows_in, details).
-    """
+    """Đối soát 3 chiều (Bronze vs Raw vs batch_row_counts.csv) cho đủ 11 bảng của batch_id."""
     csv_path = counts_csv_path or _default_counts_csv_path()
     expected_map = load_expected_counts(batch_id, csv_path)
 

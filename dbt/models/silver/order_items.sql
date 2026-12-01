@@ -6,23 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/order_items.sql - Mô hình Silver cho bảng dòng hàng Olist (B-311)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Cột bắt buộc mức 1, Bảng tra cờ I1 & T1; Mục IV: silver.order_items)
-  - Requirement v3: Đơn hợp lệ (dòng hàng price <= 0 là lỗi mức 1, vào bảng reject)
-  - dbt/schema_contract.yml (silver_tables.order_items - 10 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.order_items, tách lỗi mức 1:
-     - Thiếu order_id
-     - Thiếu hoặc không ép được order_item_id sang INTEGER
-     - Thiếu, không ép được price sang DECIMAL(10, 2) hoặc price <= 0
-  2. Ép kiểu an toàn (safe_cast) cho shipping_limit_date (TIMESTAMP) và freight_value (DECIMAL(10, 2)).
-  3. Nối LEFT JOIN silver.orders để tính cờ I1 (SHIPPING_LIMIT_OUTLIER):
-     chênh lệch ngày lịch (calendar_days) giữa shipping_limit_date và order_purchase_timestamp > 148 ngày.
-  4. Gắn cờ I1 và T1:<cột> qua macro build_dq_flag.
+  B-311 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.order_items -> lọc lỗi mức 1 (thiếu khóa hoặc price <= 0), ép kiểu an toàn (T1)
+  và nối silver.orders để gắn cờ I1 (hạn giao hàng > 148 ngày so với ngày mua).
 #}
 
 WITH bronze_src AS (

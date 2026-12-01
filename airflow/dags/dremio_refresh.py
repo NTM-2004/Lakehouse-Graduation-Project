@@ -1,11 +1,6 @@
 """
-airflow/dags/dremio_refresh.py - Làm mới siêu dữ liệu Gold và Reflection trên Dremio (B-505)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Trạng thái giao diện: Tạm (T-04: Dremio thấy dữ liệu mới, T-05: Reflection sau khi dbt dựng lại bảng)
-Tham chiếu:
-- Design Serving: Mục II (Nội dung Làm mới Dremio, Reflection)
-- Design Orchestration: Bước Làm mới Dremio (chỉ chạy khi cả Silver và Gold đạt)
-- Requirement v3: F13
+B-505 | Làm mới metadata 16 bảng Gold và các Reflection liên quan trên Dremio REST API (chỉ chạy sau khi Silver & Gold đạt).
+Owner: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations
@@ -123,11 +118,7 @@ def refresh_gold_metadata(
     catalog: str = DREMIO_CATALOG,
     max_workers: int = 4,
 ) -> List[str]:
-    """
-    Việc thứ nhất (Design Serving): Làm mới siêu dữ liệu các bảng Gold
-    để Dremio thấy snapshot Iceberg mới. Không làm mới Silver, Bronze.
-    Chạy song song nhẹ (mặc định 4 luồng) vì ALTER PDS chỉ cập nhật con trỏ metadata.
-    """
+    """Làm mới metadata các bảng Gold (song song 4 luồng) để Dremio nhận snapshot Iceberg mới."""
     if not tables:
         return []
 
@@ -147,11 +138,9 @@ def refresh_gold_reflections(
     catalog: str = DREMIO_CATALOG,
 ) -> List[str]:
     """
-    Việc thứ hai (Design Serving): Làm mới các Reflection phụ thuộc bảng Gold
-    sau khi siêu dữ liệu bảng Gold đã được cập nhật.
-    Tương thích Dremio OSS 25.0:
-    - Liệt kê Reflection đang bật qua bảng hệ thống sys.reflections (GET /api/v3/reflection trả 405).
-    - Kích hoạt làm mới qua REST API POST /api/v3/catalog/{dataset_id}/refresh (trả 204 No Content).
+    Làm mới Reflection phụ thuộc bảng Gold sau khi đã cập nhật metadata.
+    Dremio 25.0 trả 405 với GET /api/v3/reflection nên đọc danh sách từ sys.reflections
+    rồi kích hoạt qua POST /api/v3/catalog/{dataset_id}/refresh.
     """
     base_url = _dremio_base_url()
     refreshed_datasets: List[str] = []
@@ -188,11 +177,7 @@ def refresh_gold_and_reflections(
     tables: List[str] = GOLD_TABLES,
     catalog: str = DREMIO_CATALOG,
 ) -> Dict[str, Any]:
-    """
-    Hàm công khai gọi bởi Airflow DAG (B-506):
-    1. Làm mới metadata toàn bộ bảng Gold.
-    2. Làm mới các Reflection liên quan tới bảng Gold.
-    """
+    """Chạy tuần tự làm mới metadata bảng Gold rồi làm mới các Reflection liên quan."""
     session = _login_dremio()
     metadata_refreshed = refresh_gold_metadata(session, tables=tables, catalog=catalog)
     reflections_refreshed = refresh_gold_reflections(session, tables=tables, catalog=catalog)

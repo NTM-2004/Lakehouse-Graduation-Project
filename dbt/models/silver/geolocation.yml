@@ -1,7 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/geolocation.yml - Kiểm thử cho silver.geolocation (B-317)
-# Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
-# ===========================================================================
+# dbt/models/silver/geolocation.yml - Kiểm thử cho silver.geolocation (B-317) | Tác giả phụ trách: Kiên | Reviewer: Minh | Mẫu: M-03
 
 version: 2
 

@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ===========================================================================
-# B-028: fetch_jars.sh - Tải các gói JAR tương thích vào infra/jars/
-# HMS: hadoop-aws 3.2.0, aws-java-sdk-bundle 1.11.563
-# Spark: hadoop-aws 3.3.4, aws-java-sdk-bundle 1.12.261
-# ===========================================================================
+# B-028: Tải các gói JAR tương thích cho HMS và Spark vào infra/jars/ | Owner: Minh | Reviewer: Hoàng
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JAR_DIR="${SCRIPT_DIR}/jars"
@@ -33,7 +29,7 @@ download_if_missing \
     "${MAVEN_CENTRAL}/com/amazonaws/aws-java-sdk-bundle/1.11.563/aws-java-sdk-bundle-1.11.563.jar" \
     "${JAR_DIR}/aws-java-sdk-bundle-1.11.563.jar"
 
-# PostgreSQL JDBC driver (thay thế driver cổ postgresql-9.4.1208 trong Hive 3.1.3 để tương thích Postgres 13+)
+# Thay driver Postgres mặc định trong Hive 3.1.3 để tương thích Postgres 13+
 download_if_missing \
     "${MAVEN_CENTRAL}/org/postgresql/postgresql/42.5.4/postgresql-42.5.4.jar" \
     "${JAR_DIR}/postgresql-42.5.4.jar"

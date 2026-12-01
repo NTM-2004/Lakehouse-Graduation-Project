@@ -1,16 +1,6 @@
 {#
-  dbt/models/gold/kpi_funnel_day.sql - Bảng KPI phễu hành vi UC-04 theo ngày (B-415)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-04; Mẫu nhỏ; Hiệu năng truy vấn Q4)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-04; Mục VI: Truy vấn Q4; Mục VII: Đạt bước của phễu)
-  - dbt/schema_contract.yml (gold_tables.kpi_funnel_day - 19 cột)
-
-  Lát cắt: session_date (mọi ngày có ít nhất một phiên).
-  Cờ mẫu nhỏ: nhóm dưới 30 phiên (n_obs = n_sessions).
-  Phễu chặt: tính theo sự có mặt của loại sự kiện trong phiên (không theo thứ tự giờ),
-  bước sau chỉ tính khi phiên đạt đủ các bước trước.
+  B-415 | Mẫu: M-06 | Owner: Minh | Reviewer: Hoàng
+  KPI phễu hành vi UC-04 theo ngày (phễu chặt: bước sau chỉ tính khi phiên đạt đủ các bước trước; mẫu nhỏ < 30 phiên).
 #}
 
 {{

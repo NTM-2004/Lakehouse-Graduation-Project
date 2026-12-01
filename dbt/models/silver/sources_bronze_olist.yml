@@ -1,12 +1,4 @@
-# ===========================================================================
-# dbt/models/silver/sources_bronze_olist.yml - Khai báo nguồn Bronze Olist CSV
-# Tác giả phụ trách: Kiên | Reviewer: Minh
-# Tham chiếu:
-# - Design Bronze, Silver v2 (Mục III: Nguồn csv - 9 bảng hive.bronze.*)
-# - spark/bronze_csv.py (B-202)
-# Lưu ý: Tách riêng nguồn bronze_olist khỏi bronze_clickstream (Minh)
-#        và bronze_marketing (Hoàng) theo quy tắc hợp nhất nhóm.
-# ===========================================================================
+# Khai báo 9 nguồn Bronze Olist CSV (tách riêng theo quy tắc nhóm) | Owner: Kiên | Reviewer: Minh
 
 version: 2
 

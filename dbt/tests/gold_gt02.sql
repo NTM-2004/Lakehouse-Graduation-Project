@@ -1,12 +1,6 @@
 {#
-  dbt/tests/gold_gt02.sql - GT-02: Mỗi bảng fact duy nhất theo đúng grain đã khai báo (B-418)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (F08, F10, Design Gold v2 - Kiểm thử Gold GT-02)
-  Grain:
-  - fact_order: order_id
-  - fact_order_item: (order_id, order_item_id)
-  - fact_lead: mql_id
-  - fact_session: session_id
+  B-418 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-02: Kiểm tra tính duy nhất theo đúng grain cho 4 bảng fact (order, order_item, lead, session).
 #}
 
 {{ config(severity='error') }}

@@ -1,6 +1,4 @@
-# ===========================================================================
-# profiles.yml - Kết nối dbt tới Dremio qua dbt-dremio adapter (B-013)
-# ===========================================================================
+# B-013: Cấu hình kết nối dbt tới Dremio (threads=2 để cân bằng tốc độ và giới hạn RAM) | Owner: Minh | Reviewer: Kiên
 
 lakehouse:
   target: dev
@@ -12,7 +10,7 @@ lakehouse:
       user: "{{ env_var('DREMIO_ADMIN_USER') }}"
       password: "{{ env_var('DREMIO_ADMIN_PASSWORD') }}"
       use_ssl: false
-      datalake: hive             # Tên nguồn Hive Metastore đăng ký trên Dremio
+      datalake: hive
       database: hive
-      schema: silver             # Schema mặc định
-      threads: 2                 # Chạy song song 2 luồng (điểm tối ưu giữa tốc độ và trần RAM Dremio R137)
+      schema: silver
+      threads: 2

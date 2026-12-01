@@ -1,11 +1,6 @@
 {#
-  dbt/tests/generic/silver_olist_tests.sql - Các kiểm thử generic cho Silver Olist (B-301..B-317)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Tham chiếu:
-  - Design Bronze, Silver v2: Mục I (Cột bắt buộc mức 1, Kiểm thử chung, Bảng tra cờ, Nhóm AN không gắn cờ), Mục IV
-  - Requirement v3: F08, F17
-  - Seed: dbt/seeds/an_expected.csv (B-017)
-  Lưu ý: Tái sử dụng macro reject_count_zero đã định nghĩa trong silver_clickstream_tests.sql (không định nghĩa trùng).
+  B-301..B-317 | Owner: Kiên | Reviewer: Minh
+  Các kiểm thử generic cho 9 bảng Silver Olist (tái sử dụng reject_count_zero từ silver_clickstream_tests.sql).
 #}
 
 {% test zip_code_length_five(model, column_name) %}
@@ -20,12 +15,7 @@
 
 
 {% test seller_city_valid_format(model, column_name) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (silver.sellers, AN-11):
-    Tên thành phố sau chuẩn hóa phải khác NULL/rỗng, không có khoảng trắng đầu cuối hay khoảng trắng kép,
-    chỉ gồm chữ thường ASCII, khoảng trắng, dấu nháy đơn hoặc gạch ngang, không là mã viết tắt (sp, sbc, poa)
-    và không còn hậu tố '- <mã bang 2 chữ>'.
-  #}
+  {# ERROR: Tên thành phố sau chuẩn hóa phải khác NULL/rỗng, không có khoảng trắng đầu cuối hay khoảng trắng kép,; chỉ gồm chữ thường ASCII, khoảng trắng, dấu nháy đơn hoặc gạch ngang, không là mã viết tắt (sp, sbc, poa); và không còn hậu tố '- <mã bang 2 chữ>'. #}
   SELECT
     seller_id,
     {{ column_name }}
@@ -41,11 +31,7 @@
 
 
 {% test sellers_an11_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-305, AN-11):
-    Chỉ chạy sau batch cuối (2018-08): số người bán có seller_city đổi tên sau chuẩn hóa
-    khớp an_expected (AN-11, table_name='sellers', expected_count=38).
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): số người bán có seller_city đổi tên sau chuẩn hóa; khớp an_expected (AN-11, table_name='sellers', expected_count=38). #}
   {% if is_final_batch() %}
     WITH actual_cnt AS (
       SELECT COUNT(*) AS actual_count
@@ -73,12 +59,7 @@
 
 
 {% test translation_an10_missing_categories(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-301 / B-307, AN-10):
-    Gắn trên silver.products để giữ phụ thuộc DAG một chiều (product_category_translation -> products).
-    Chỉ chạy sau batch cuối (2018-08): số danh mục khác 'unknown' trong silver.products
-    không có bản dịch trong silver.product_category_translation khớp an_expected (= 2).
-  #}
+  {# WARN: Gắn trên silver.products để giữ phụ thuộc DAG một chiều (product_category_translation -> products).; Chỉ chạy sau batch cuối (2018-08): số danh mục khác 'unknown' trong silver.products; không có bản dịch trong silver.product_category_translation khớp an_expected (= 2). #}
   {% if is_final_batch() %}
     WITH actual_cnt AS (
       SELECT COUNT(DISTINCT p.product_category_name) AS actual_count
@@ -108,11 +89,7 @@
 
 
 {% test products_numeric_non_negative(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-307, silver.products):
-    Mọi cột số không âm khi khác NULL; riêng product_weight_g phải > 0 khi khác NULL
-    (vì giá trị 0 đã chuyển sang NULL kèm cờ PR2).
-  #}
+  {# ERROR: Mọi cột số không âm khi khác NULL; riêng product_weight_g phải > 0 khi khác NULL; (vì giá trị 0 đã chuyển sang NULL kèm cờ PR2). #}
   SELECT
     product_id,
     product_name_length,
@@ -134,14 +111,7 @@
 
 
 {% test products_an10_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-307, AN-10):
-    Chỉ chạy sau batch cuối (2018-08): đối chiếu 4 mốc AN-10 của silver.products với an_expected:
-    - PR1 = 610 (không có danh mục)
-    - PR2 = 4 (cân nặng bằng 0)
-    - PR3 = 2 (thiếu ít nhất một kích thước)
-    - missing_translation_products = 13 (sản phẩm có danh mục nhưng thiếu bản dịch)
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): đối chiếu 4 mốc AN-10 của silver.products với an_expected:; PR1 = 610 (không có danh mục); PR2 = 4 (cân nặng bằng 0); PR3 = 2 (thiếu ít nhất một kích thước); missing_translation_products = 13 (sản phẩm có danh mục nhưng thiếu bản dịch) #}
   {% if is_final_batch() %}
     WITH actual_counts AS (
       SELECT
@@ -189,12 +159,7 @@
 
 
 {% test orders_no_post_cutoff_timestamps(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (Mục I: Mốc sau ngày chốt, AN-14):
-    Không mốc thời gian đã xảy ra nào (order_purchase_timestamp, order_approved_at,
-    order_delivered_carrier_date, order_delivered_customer_date) muộn hơn hết ngày chốt.
-    Loại trừ order_estimated_delivery_date vì là mốc kế hoạch.
-  #}
+  {# ERROR: Không mốc thời gian đã xảy ra nào (order_purchase_timestamp, order_approved_at,; order_delivered_carrier_date, order_delivered_customer_date) muộn hơn hết ngày chốt.; Loại trừ order_estimated_delivery_date vì là mốc kế hoạch. #}
   SELECT
     order_id,
     order_purchase_timestamp,
@@ -210,10 +175,7 @@
 
 
 {% test orders_approved_not_before_purchase(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-309, silver.orders):
-    Ngày duyệt không sớm hơn ngày mua (hiện 0 đơn vi phạm).
-  #}
+  {# WARN: Ngày duyệt không sớm hơn ngày mua (hiện 0 đơn vi phạm). #}
   SELECT
     order_id,
     order_purchase_timestamp,
@@ -225,15 +187,7 @@
 
 
 {% test orders_an_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-309, AN-01..03, AN-14, AN-16):
-    Chỉ chạy sau batch cuối (2018-08): đối chiếu 9 mốc AN của silver.orders với an_expected:
-    - AN-01/D4 = 23, AN-02/D3 = 166, AN-02/D6 = 1359
-    - AN-03/D1 = 8, AN-03/D2 = 6, AN-03/D5 = 14, AN-03/D7 = 2
-    - AN-14/silver_post_cutoff_expected = 0
-    - AN-16/total_overdue_undelivered = 1160
-    (Lưu ý: AN-04 thuộc kiểm thử liên bảng B-323 vì cần silver.order_items.)
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): đối chiếu 9 mốc AN của silver.orders với an_expected:; AN-01/D4 = 23, AN-02/D3 = 166, AN-02/D6 = 1359; AN-03/D1 = 8, AN-03/D2 = 6, AN-03/D5 = 14, AN-03/D7 = 2; AN-14/silver_post_cutoff_expected = 0; AN-16/total_overdue_undelivered = 1160; (Lưu ý: AN-04 thuộc kiểm thử liên bảng B-323 vì cần silver.order_items.) #}
   {% if is_final_batch() %}
     WITH actual_counts AS (
       SELECT
@@ -344,10 +298,7 @@
 
 
 {% test composite_key_unique(model, columns) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (Mục I: Khóa ghép):
-    Đảm bảo tổ hợp các cột khóa ghép không bị trùng lặp (dùng cho order_items, order_payments, order_reviews).
-  #}
+  {# ERROR: Đảm bảo tổ hợp các cột khóa ghép không bị trùng lặp (dùng cho order_items, order_payments, order_reviews). #}
   SELECT
     {% for col in columns %}
       {{ col }}{% if not loop.last %}, {% endif %}
@@ -363,10 +314,7 @@
 
 
 {% test order_items_positive_price_non_neg_freight(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-311, silver.order_items):
-    price > 0 và freight_value >= 0 (vì dòng price <= 0 đã bị đẩy vào bảng reject mức 1).
-  #}
+  {# ERROR: price > 0 và freight_value >= 0 (vì dòng price <= 0 đã bị đẩy vào bảng reject mức 1). #}
   SELECT
     order_id,
     order_item_id,
@@ -381,10 +329,7 @@
 
 
 {% test order_items_sequential_item_id(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-311, silver.order_items):
-    order_item_id phải đánh số liên tục từ 1 trong mỗi đơn hàng.
-  #}
+  {# ERROR: order_item_id phải đánh số liên tục từ 1 trong mỗi đơn hàng. #}
   SELECT
     order_id,
     MIN(order_item_id) AS min_item_id,
@@ -400,10 +345,7 @@
 
 
 {% test order_items_an05_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-311, AN-05):
-    Chỉ chạy sau batch cuối (2018-08): số dòng hàng gắn cờ I1 khớp an_expected (= 4).
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): số dòng hàng gắn cờ I1 khớp an_expected (= 4). #}
   {% if is_final_batch() %}
     WITH actual_cnt AS (
       SELECT COUNT(*) AS actual_count
@@ -442,11 +384,7 @@
 
 
 {% test order_payments_an06_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-313, AN-06):
-    Chỉ chạy sau batch cuối (2018-08): số dòng thanh toán gắn ít nhất một trong các cờ P1, P2, P3
-    khớp an_expected (AN-06, P1_P2_P3 = 10).
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): số dòng thanh toán gắn ít nhất một trong các cờ P1, P2, P3; khớp an_expected (AN-06, P1_P2_P3 = 10). #}
   {% if is_final_batch() %}
     WITH actual_cnt AS (
       SELECT COUNT(*) AS actual_count
@@ -475,11 +413,7 @@
 
 
 {% test order_reviews_score_and_answer_consistency(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-315, silver.order_reviews):
-    - review_score phải thuộc thang 1..5 khi có giá trị.
-    - review_score và review_answer_timestamp phải cùng NULL (chưa trả lời) hoặc cùng có giá trị.
-  #}
+  {# ERROR: review_score phải thuộc thang 1..5 khi có giá trị.; review_score và review_answer_timestamp phải cùng NULL (chưa trả lời) hoặc cùng có giá trị. #}
   SELECT
     review_id,
     order_id,
@@ -493,10 +427,7 @@
 
 
 {% test order_reviews_no_post_cutoff_timestamps(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-315, AN-14):
-    review_creation_date và review_answer_timestamp không vượt quá ngày chốt cutoff_date.
-  #}
+  {# ERROR: review_creation_date và review_answer_timestamp không vượt quá ngày chốt cutoff_date. #}
   SELECT
     review_id,
     order_id,
@@ -509,10 +440,7 @@
 
 
 {% test order_reviews_answer_not_before_creation(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-315, silver.order_reviews):
-    Ngày trả lời không sớm hơn ngày tạo, so theo ngày (hiện 0 dòng vi phạm).
-  #}
+  {# WARN: Ngày trả lời không sớm hơn ngày tạo, so theo ngày (hiện 0 dòng vi phạm). #}
   SELECT
     review_id,
     order_id,
@@ -526,11 +454,7 @@
 
 
 {% test order_reviews_orphans_exceed_expected(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (Ngoại lệ: đánh giá -> đơn):
-    - Batch giữa: không vượt số mồ côi kỳ vọng trong seed orphan_expected (2 / 1 / 9).
-    - Batch cuối (2018-08): kỳ vọng = 0, mọi mồ côi > 0 là lỗi mức error.
-  #}
+  {# ERROR: Batch giữa: không vượt số mồ côi kỳ vọng trong seed orphan_expected (2 / 1 / 9).; Batch cuối (2018-08): kỳ vọng = 0, mọi mồ côi > 0 là lỗi mức error. #}
   {% set cur_batch = var('batch_id', var('final_batch_id', '2018-08')) %}
   {% if cur_batch == 'bulk_2016-09_2018-05' %}
     {% set expected_col = 'bulk_2016_09_2018_05' %}
@@ -564,10 +488,7 @@
 
 
 {% test order_reviews_orphans_middle_warn(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (Ngoại lệ: đánh giá -> đơn):
-    Chỉ cảnh báo ở batch giữa khi có đánh giá mồ côi nằm trong ngưỡng kỳ vọng (0 < actual <= expected).
-  #}
+  {# WARN: Chỉ cảnh báo ở batch giữa khi có đánh giá mồ côi nằm trong ngưỡng kỳ vọng (0 < actual <= expected). #}
   {% if is_middle_batch() %}
     {% set cur_batch = var('batch_id', var('final_batch_id', '2018-08')) %}
     {% if cur_batch == 'bulk_2016-09_2018-05' %}
@@ -604,13 +525,7 @@
 
 
 {% test order_reviews_an_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-315, AN-08, AN-09, AN-14):
-    Chỉ chạy sau batch cuối (2018-08): đối chiếu 3 mốc an_expected của order_reviews:
-    - AN-08 (sub_code rỗng): 779 review_id dùng cho nhiều đơn
-    - AN-09 (sub_code='R2'): 45 đánh giá tạo trước ngày mua
-    - AN-14 (sub_code='reviews_silver_post_cutoff_expected'): 0 phản hồi sau ngày chốt ở Silver
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08): đối chiếu 3 mốc an_expected của order_reviews:; AN-08 (sub_code rỗng): 779 review_id dùng cho nhiều đơn; AN-09 (sub_code='R2'): 45 đánh giá tạo trước ngày mua; AN-14 (sub_code='reviews_silver_post_cutoff_expected'): 0 phản hồi sau ngày chốt ở Silver #}
   {% if is_final_batch() %}
     WITH actual_counts AS (
       SELECT
@@ -670,10 +585,7 @@
 
 
 {% test geolocation_matches_bronze_zips(model) %}
-  {#
-    Kiểm thử mức ERROR theo Design Bronze, Silver v2 (B-317, silver.geolocation):
-    Mỗi mã bưu chính khác rỗng của bronze.geolocation phải có đúng 1 dòng trong silver.geolocation.
-  #}
+  {# ERROR: Mỗi mã bưu chính khác rỗng của bronze.geolocation phải có đúng 1 dòng trong silver.geolocation. #}
   WITH bronze_zips AS (
     SELECT DISTINCT NULLIF(TRIM(geolocation_zip_code_prefix), '') AS zip_code
     FROM {{ source('bronze_olist', 'geolocation') }}
@@ -695,12 +607,7 @@
 
 
 {% test geolocation_an12_expected_counts(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-317, AN-12):
-    Chỉ chạy sau batch cuối (2018-08):
-    - Số dòng tọa độ trùng nguyên văn ở bronze.geolocation khớp an_expected (AN-12 = 261.831).
-    - Số mã bưu chính thuộc nhiều bang ở bronze.geolocation = 8 và điểm ngoài khung Brazil = 42 (Data Analyze v2, AN-12).
-  #}
+  {# WARN: Chỉ chạy sau batch cuối (2018-08):; Số dòng tọa độ trùng nguyên văn ở bronze.geolocation khớp an_expected (AN-12 = 261.831).; Số mã bưu chính thuộc nhiều bang ở bronze.geolocation = 8 và điểm ngoài khung Brazil = 42 (Data Analyze v2, AN-12). #}
   {% if is_final_batch() %}
     WITH bronze_dedup AS (
       SELECT
@@ -756,11 +663,7 @@
 
 
 {% test geolocation_out_of_brazil_warn(model) %}
-  {#
-    Kiểm thử mức WARN theo Design Bronze, Silver v2 (B-317, silver.geolocation):
-    Ghi nhận các mã bưu chính có tọa độ đại diện (trung bình) nằm ngoài khung lãnh thổ Brazil
-    (lat trong [-33.75, 5.27], lng trong [-73.99, -34.79]). Không loại bỏ các mã này.
-  #}
+  {# WARN: Ghi nhận các mã bưu chính có tọa độ đại diện (trung bình) nằm ngoài khung lãnh thổ Brazil; (lat trong [-33.75, 5.27], lng trong [-73.99, -34.79]). Không loại bỏ các mã này. #}
   SELECT
     geolocation_zip_code_prefix,
     geolocation_lat,

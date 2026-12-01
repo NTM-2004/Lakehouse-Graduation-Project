@@ -1,13 +1,6 @@
 {#
-  dbt/tests/silver_an_cross_table.sql - Kiểm thử đếm bất thường liên bảng tầng Silver (B-323)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Tham chiếu:
-  - Design Build: B-323 (AN-04 orders vs order_items; AN-07 order_payments vs order_items)
-  - Design Bronze, Silver v2: Mục I (Nhóm AN không gắn cờ: AN-04, AN-07; Kiểm thử đếm theo AN)
-  - Data Analyze v2: Mục 4 (AN-04 = 756 đơn; AN-07 = 303 đơn lệch hơn 1 xu tính theo xu nguyên)
-  - Seed: dbt/seeds/an_expected.csv (B-017)
-
-  Chỉ chạy sau batch cuối (2018-08) ở mức warn.
+  B-323 | Owner: Kiên | Reviewer: Minh | Mức: warn
+  Đối chiếu bất thường liên bảng sau batch cuối với seed an_expected: AN-04 (đơn không có dòng hàng) và AN-07 (lệch thanh toán > 1 xu).
 #}
 
 {{ config(severity='warn') }}

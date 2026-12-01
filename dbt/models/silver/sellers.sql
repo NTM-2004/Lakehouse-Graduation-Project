@@ -6,19 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/sellers.sql - Mô hình Silver cho bảng người bán Olist (B-305)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Nhóm AN không gắn cờ AN-11; Mục IV: silver.sellers & 4 bước chuẩn hóa seller_city)
-  - dbt/schema_contract.yml (silver_tables.sellers - 6 cột)
-
-  Luồng chuẩn hóa seller_city theo AN-11 (38 người bán đổi tên, không gắn cờ):
-  1. Bước 1 (W và A): chữ thường, đổi ´ (CHR(180)) thành ', bỏ dấu dựng sẵn (TRANSLATE)
-     và dấu tổ hợp NFD (REGEXP_REPLACE '\p{M}'), gộp nhiều khoảng trắng thành 1, cắt khoảng trắng đầu/cuối.
-  2. Bước 2 (A): có '/', '\', ',' hoặc '(' -> lấy phần trước ký tự đầu tiên.
-  3. Bước 3 (H): có '-' và phần sau là mã bang Brazil 2 chữ cái -> bỏ phần sau.
-  4. Bước 4 (A và B): rỗng, chỉ có chữ số, có '@', hoặc chỉ là 'sp', 'sbc', 'poa' -> ghi 'unknown'.
+  B-305 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.sellers -> lọc lỗi mức 1 và chuẩn hóa seller_city (bỏ dấu, tách hậu tố bang, đổi giá trị rác sang 'unknown').
 #}
 
 WITH bronze_src AS (

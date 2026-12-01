@@ -1,11 +1,7 @@
 """
-streamlit/pages/marketing.py - Trang Trưởng Marketing: KPI UC-03 (B-607)
-Tác giả phụ trách: Hoàng | Reviewer: Kiên
-Mẫu triển khai: M-11
-Tham chiếu:
-- Design Serving: Mục III (Dashboard Marketing, Quy tắc hiển thị, Nguồn đọc, Executive Summary)
-- Design Serving: Mục VI (So sánh theo nguồn lead toàn kỳ không bị lọc theo khoảng tháng; Không lưu đệm)
-- Requirement v3: UC-03, F14, F15
+B-607 | Mẫu: M-11 | Trang Trưởng Marketing (UC-03): đọc trực tiếp kpi_lead_month (chịu bộ lọc tháng)
+và kpi_lead_origin (luôn hiển thị toàn kỳ) qua Dremio, không cache.
+Owner: Hoàng | Reviewer: Kiên
 """
 
 from __future__ import annotations
@@ -33,12 +29,7 @@ def _expand_continuous_months(
     df_month: pd.DataFrame,
     reference_months: Optional[Sequence[str]] = None,
 ) -> pd.DataFrame:
-    """
-    Mở rộng chuỗi tháng liên tục theo toàn bộ khoảng tháng đã nạp của hệ thống
-    (kết hợp các tháng có trong dữ liệu lead và `reference_months` từ các batch đã nạp).
-    Các tháng không có lead được giữ lại trên trục thời gian với giá trị NULL
-    (để biểu đồ không bị kéo tụt về 0 và bảng chi tiết hiển thị 'Not available').
-    """
+    """Mở rộng trục tháng liên tục theo hệ thống; tháng không có lead để NULL để biểu đồ không bị kéo về 0."""
     if df_month.empty or "year_month" not in df_month.columns:
         return df_month.copy()
 
@@ -136,9 +127,7 @@ UC03_KPI_COLUMNS = {
     "won_30d_rate": {"label": "Tỷ lệ chốt trong 30 ngày", "kind": "rate", "decimals": 2},
 }
 
-# ===========================================================================
-# PHẦN A: XU HƯỚNG THEO THÁNG LIÊN HỆ ĐẦU (kpi_lead_month — chịu bộ lọc tháng)
-# ===========================================================================
+# Phần 1: Xu hướng theo tháng liên hệ đầu (chịu bộ lọc tháng)
 st.header("1. Xu hướng theo tháng liên hệ đầu (`kpi_lead_month`)")
 
 if filtered_month_df.empty:
@@ -228,9 +217,7 @@ else:
         small_sample_note="Tháng có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
     )
 
-# ===========================================================================
-# PHẦN B: SO SÁNH THEO NGUỒN LEAD TOÀN KỲ (kpi_lead_origin — không lọc tháng)
-# ===========================================================================
+# Phần 2: So sánh theo nguồn lead toàn kỳ (không chịu bộ lọc tháng)
 st.divider()
 st.header("2. So sánh theo nguồn lead — Toàn kỳ (`kpi_lead_origin`)")
 st.caption("Hiển thị toàn bộ các nguồn lead trong toàn kỳ dữ liệu (không chịu tác động của bộ lọc khoảng tháng; sắp theo tên nguồn, không xếp hạng).")
@@ -286,9 +273,7 @@ else:
         small_sample_note="Nguồn lead có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
     )
 
-# ===========================================================================
-# PHẦN C: EXECUTIVE SUMMARY (AI - Google Gemini)
-# ===========================================================================
+# Phần 3: Nhận định nhanh, Executive Summary (AI) và xuất báo cáo
 filter_desc = (
     f"Xu hướng theo tháng (kpi_lead_month): từ {start_month} đến {end_month} ({len(filtered_month_df)} tháng); "
     f"So sánh theo nguồn (kpi_lead_origin): toàn kỳ ({len(df_origin)} nguồn)"

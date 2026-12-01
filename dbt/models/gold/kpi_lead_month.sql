@@ -1,14 +1,6 @@
 {#
-  dbt/models/gold/kpi_lead_month.sql - Bảng KPI UC-03 theo tháng liên hệ đầu (B-413)
-  Tác giả phụ trách: Hoàng | Reviewer: Kiên
-  Tham chiếu:
-  - Requirement v3 (UC-03; Mẫu nhỏ)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-03)
-  - dbt/schema_contract.yml (gold_tables.kpi_lead_month - 12 cột)
-
-  Lát cắt: year_month (tháng của first_contact_date).
-  Dòng có mặt: mọi tháng có lead, không chặn khoảng tháng.
-  Cờ mẫu nhỏ: nhóm dưới 30 deal (n_obs = n_leads_with_deal).
+  B-413 | Mẫu: M-06 | Owner: Hoàng | Reviewer: Kiên
+  KPI Marketing UC-03 theo tháng first_contact_date; mẫu nhỏ khi < 30 deal.
 #}
 
 {{

@@ -36,5 +36,10 @@ airflow/logs/
 scratch/
 temp/
 
+# Verification & benchmark outputs (generated locally)
+reference/*.csv
+reference/*.json
+memory_usage_report.csv
+
 # Coding agent
 .agents/

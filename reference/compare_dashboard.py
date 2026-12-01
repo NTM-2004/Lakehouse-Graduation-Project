@@ -1,32 +1,8 @@
 """
-reference/compare_dashboard.py - Đối chiếu số liệu và nhãn hiển thị của 3 trang dashboard với giá trị tham chiếu (B-704)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Tham chiếu:
-- Design Deployment (Mục III: Giá trị tham chiếu - Phạm vi so; Mục IV: Ma trận nghiệm thu F15)
-- Design Serving (Mục III: Dashboard, Quy tắc hiển thị R49-R54, Nguồn của KPI trên dashboard R56-R65; Mục VI: R113, R127)
-- Design Build v1.2 (B-704)
-- Requirement v3 (F14, F15)
-
-Kiểm tra đủ 5 nhóm tiêu chí trên cả 3 trang dashboard (kinh_doanh, marketing, hanh_vi):
-1. Đường đọc & nguồn đọc (R49, R113):
-   - Đọc 7 bảng KPI hiển thị trên 3 trang qua streamlit/dremio_client.load_kpi_table() (Arrow Flight SQL, không cache)
-     hoặc từ --gold-csv-dir để kiểm thử ngoại tuyến.
-   - Xác nhận trang Hành vi chỉ đọc kpi_funnel_day (không đọc kpi_funnel_month),
-     và mã nguồn 3 trang không truy vấn trực tiếp Silver/Bronze/Raw/fact/dim.
-2. Đối chiếu số liệu theo khóa lát cắt (Design Deployment R103, So khớp với Spark):
-   - Bộ lọc cố định mỗi trang (mặc định toàn bộ; hỗ trợ --month-start/--month-end và --date-start/--date-end).
-   - Ngoại lệ R127: kpi_lead_origin luôn so toàn kỳ, KHÔNG chịu bộ lọc khoảng tháng.
-   - Số đếm/tổng khớp chính xác; tỷ lệ và trung bình làm tròn 4 chữ số thập phân trước khi so với reference/reference_values.csv.
-3. Đối chiếu định dạng & nhãn hiển thị qua streamlit/display_rules.format_display_dataframe() (B-603):
-   - R53 (Giá trị rỗng): tỷ lệ/trung bình NULL phải hiển thị nhãn '— (không đủ dữ liệu)', không hiển thị 0;
-     cột đếm/tổng bằng 0 phải hiển thị 0 (không hiển thị nhãn không đủ dữ liệu).
-   - R51 (Cờ mẫu nhỏ): dòng có is_small_sample=true phải gắn '⚠️ Mẫu nhỏ' ở mọi KPI của dòng;
-     riêng score_gap phải gắn nhãn cả khi is_small_gap_group=true; dòng cờ false không gắn nhãn.
-   - R52 (Không xếp hạng): thứ tự dòng hiển thị phải sắp tăng dần theo khóa lát cắt.
-4. Ghi chú giới hạn KPI (R50):
-   - Đối chiếu streamlit/kpi_notes.csv qua display_rules.get_notes_by_uc() cho UC-01..UC-04,
-     ô Lưu ý trống không hiển thị ghi chú, và Thời gian chốt trung bình không chứa 'đọc kèm trung vị'.
-5. Xuất báo cáo Bảng so khớp tùy chọn (--output) làm bằng chứng nghiệm thu F15.
+B-704 | Đối chiếu 3 trang dashboard (kinh_doanh, marketing, hanh_vi) với reference_values.csv (F15):
+kiểm tra đường đọc Flight SQL, số liệu theo khóa lát cắt (riêng kpi_lead_origin luôn toàn kỳ),
+nhãn giá trị rỗng/mẫu nhỏ, thứ tự không xếp hạng và ghi chú kpi_notes.csv.
+Owner: Hoàng | Reviewer: Minh
 """
 
 from __future__ import annotations

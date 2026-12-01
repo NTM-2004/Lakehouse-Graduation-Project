@@ -6,21 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/orders.sql - Mô hình Silver cho bảng đơn hàng Olist (B-309)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Loại trùng, Bảng tra cờ D1-D7 & T1, Cột bắt buộc mức 1; Mục IV: silver.orders)
-  - dbt/schema_contract.yml (silver_tables.orders - 11 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.orders, tách lỗi mức 1 (thiếu/hỏng order_id hoặc order_purchase_timestamp)
-     TRƯỚC KHI gọi latest_snapshot (theo quy tắc của latest_snapshot.sql).
-  2. Loại trùng theo order_id bằng macro latest_snapshot (JOIN batch_seq, giữ bản chụp batch_seq lớn nhất).
-  3. Ép kiểu an toàn (safe_cast) các mốc thời gian phụ:
-     - order_approved_at, order_delivered_carrier_date, order_delivered_customer_date -> TIMESTAMP
-     - order_estimated_delivery_date (dạng 'YYYY-MM-DD 00:00:00' trong CSV) -> ép TIMESTAMP rồi CAST sang DATE.
-  4. Gắn cờ D1–D7 và T1:<cột> qua macro build_dq_flag.
+  B-309 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.orders -> lọc lỗi mức 1 trước latest_snapshot theo order_id,
+  ép kiểu các mốc thời gian (estimated_delivery -> DATE) và gắn cờ D1-D7, T1.
 #}
 
 WITH bronze_src AS (

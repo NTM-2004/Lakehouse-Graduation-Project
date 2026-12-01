@@ -1,14 +1,9 @@
 {#
-  reject_rows.sql - Macro xác định dòng lỗi mức 1 và lý do reject (B-019)
-  Mức 1 là các dòng vi phạm cột bắt buộc hoặc khóa chính thiếu, được chuyển vào bảng <bảng>_rejects.
+  B-019 | Mẫu: M-02 | Ghép lý do reject mức 1 (ngăn cách ';') cho các bảng *_rejects.
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro build_reject_reason(conditions_with_reasons) %}
-  {#
-    conditions_with_reasons: danh sách các tuple (điều kiện lỗi, chuỗi lý do)
-    Xử lý danh sách rỗng để tránh lỗi cú pháp SQL.
-    Sử dụng toán tử ghép chuỗi chuẩn ANSI || để tương thích hoàn toàn với Dremio.
-  #}
   {% if not conditions_with_reasons %}
     CAST(NULL AS VARCHAR)
   {% else %}

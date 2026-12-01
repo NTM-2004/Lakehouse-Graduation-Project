@@ -1,31 +1,7 @@
 """
-reference/check_rerun.py - Kiểm thử GT-16 và F04 khi chạy lại cùng một batch (B-705)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Tham chiếu:
-- Requirement v3: F04 (Nạp lại batch theo cách idempotent)
-- Design Gold v2: GT-16 (Chạy lại cùng batch)
-- Design Orchestration: Kịch bản Chạy lại cùng batch
-- Design Build: B-705
-
-Quy tắc kiểm chứng:
-1. Tầng Bronze (11 bảng Iceberg):
-   - Với batch chạy lại: số dòng không đổi; tổng các cột tiền không đổi
-     (Olist: price, freight_value, payment_value; Clickstream: amount);
-     mã băm nội dung toàn batch không đổi (loại trừ cột ingested_at).
-     Riêng Marketing dùng số dòng và mã băm nội dung (chứa raw_json gốc) thay cho tổng tiền.
-   - Với mọi batch khác: số dòng và mã băm nội dung (loại trừ ingested_at) hoàn toàn không đổi.
-2. Tầng Gold (16 bảng theo dbt/schema_contract.yml):
-   - Số dòng ở mọi bảng Gold không đổi.
-   - Tổng các cột tiền ở mọi bảng Gold có cột tiền không đổi.
-
-Cách dùng:
-- Bước 1 (trước khi chạy lại batch X):
-    python reference/check_rerun.py snapshot --batch 2018-06 --output reference/rerun_before.json
-- Bước 2: Kích hoạt lại dag_lakehouse_batch với batch = "2018-06".
-- Bước 3 (sau khi chạy lại xong):
-    python reference/check_rerun.py snapshot --batch 2018-06 --output reference/rerun_after.json
-- Bước 4 (đối soát GT-16 & F04):
-    python reference/check_rerun.py compare --batch 2018-06 --before reference/rerun_before.json --after reference/rerun_after.json
+B-705 | Kiểm chứng tính idempotent khi chạy lại cùng 1 batch (F04 & GT-16):
+chụp snapshot số dòng, tổng tiền và mã băm nội dung (bỏ qua ingested_at) ở 11 bảng Bronze + 16 bảng Gold trước/sau để so khớp.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations

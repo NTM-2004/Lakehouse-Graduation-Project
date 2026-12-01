@@ -6,14 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/order_payments_rejects.sql - Bảng reject mức 1 cho silver.order_payments (B-313)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.order_payments)
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc của silver.order_payments):
-  - Thiếu order_id, hoặc thiếu/không ép được payment_sequential sang INTEGER.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason ở cuối.
+  B-313 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Bảng reject mức 1 của order_payments: dòng thiếu order_id hoặc payment_sequential không ép được sang INTEGER.
 #}
 
 WITH bronze_src AS (

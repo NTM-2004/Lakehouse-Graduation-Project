@@ -1,11 +1,7 @@
 """
-streamlit/pages/hanh_vi.py - Trang Chuyên viên phân tích hành vi: KPI UC-04 (B-608)
-Tác giả phụ trách: Minh | Reviewer: Hoàng
-Mẫu triển khai: M-11
-Tham chiếu:
-- Design Serving: Mục III (Dashboard Hành vi, Quy tắc hiển thị, Nguồn của KPI trên dashboard, Executive Summary)
-- Design Serving: Mục VI (Trang Hành vi: chỉ dùng kpi_funnel_day, không dùng kpi_funnel_month; Không lưu đệm)
-- Requirement v3: UC-04, F14, F15
+B-608 | Mẫu: M-11 | Trang Chuyên viên phân tích hành vi (UC-04): chỉ đọc trực tiếp gold.kpi_funnel_day
+qua Dremio (không dùng kpi_funnel_month, không cache) để lọc theo khoảng ngày tùy ý.
+Owner: Minh | Reviewer: Hoàng
 """
 
 from __future__ import annotations

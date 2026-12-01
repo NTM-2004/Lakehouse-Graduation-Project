@@ -6,15 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/orders_rejects.sql - Bảng reject mức 1 cho silver.orders (B-309)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.orders)
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc trước deduplicate của silver.orders):
-  - Dòng thiếu order_id, hoặc thiếu/không ép được order_purchase_timestamp sang TIMESTAMP
-    chuyển vào silver.orders_rejects.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason ở cuối.
+  B-309 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Bảng reject mức 1 của orders: dòng thiếu order_id hoặc thiếu/hỏng order_purchase_timestamp.
 #}
 
 WITH bronze_src AS (

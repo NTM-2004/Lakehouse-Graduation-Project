@@ -1,19 +1,7 @@
 """
-raw_prep/clickstream_to_raw.py - Chia log Clickstream theo thời điểm sự kiện vào 4 batch (B-102)
-Tác giả phụ trách: Minh
-Mẫu triển khai: M-08
-Tham chiếu: Requirement v3 (F01), Data Analyze v2 (mục 2.b, 2.c), Design Build (B-102)
-
-Mục đích:
-- Đọc dữ liệu log Clickstream gốc.
-- Phân chia lại theo thời điểm sự kiện (event timestamp) vào 4 batch:
-  + bulk_2016-09_2018-05 (<= 2018-05-31 23:59:59)
-  + 2018-06 (2018-06-01 -> 2018-06-30 23:59:59)
-  + 2018-07 (2018-07-01 -> 2018-07-31 23:59:59)
-  + 2018-08 (2018-08-01 -> 2018-08-31 23:59:59)
-- Ghi tệp access_log.txt nguyên văn vào raw/clickstream/<batch_id>/
-- Ghi tệp tín hiệu _SUCCESS kèm mã toàn vẹn SHA-256.
-- Hỗ trợ cờ --verify để đối soát với raw_prep/batch_row_counts.csv (B-108).
+B-102 | Mẫu: M-08 | Đọc log Clickstream gốc -> chia 4 batch theo timestamp đầu dòng
+-> ghi raw/clickstream/<batch>/access_log.txt kèm _SUCCESS (SHA-256) và hỗ trợ --verify.
+Owner: Minh | Reviewer: Kiên
 """
 
 import os
@@ -23,7 +11,6 @@ import shutil
 import argparse
 from typing import Dict, List
 
-# Thêm thư mục gốc vào sys.path để import raw_common
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -83,15 +70,11 @@ def process_clickstream(
     verify: bool = True,
     clean: bool = True
 ) -> bool:
-    """
-    Xóa tệp cũ trong output_dir (nếu clean=True),
-    đọc tệp nguồn từ input_dir và phân chia lại vào 4 batch theo thời điểm sự kiện.
-    """
+    """Chia tệp log nguồn vào 4 batch theo thời điểm sự kiện và ghi _SUCCESS."""
     print(f"=== BẮT ĐẦU CHIA LOG CLICKSTREAM VÀO 4 BATCH ===")
     print(f"Nguồn dữ liệu: {input_dir}")
     print(f"Đích lưu trữ:   {output_dir}")
 
-    # Tìm các tệp log nguồn
     source_files: List[str] = []
     if os.path.isdir(input_dir):
         for pattern in ["*.txt", "*/*.txt"]:
@@ -104,7 +87,7 @@ def process_clickstream(
 
     print(f"Tìm thấy {len(source_files)} tệp nguồn: {[os.path.basename(f) for f in source_files]}")
 
-    # Tạo thư mục tạm để ghi trước khi chuyển sang output_dir
+    # Ghi ra thư mục tạm trước để tránh batch dở nếu lỗi giữa chừng
     temp_out_dir = os.path.join(PROJECT_ROOT, "raw_prep", "_staging_clickstream")
     if os.path.exists(temp_out_dir):
         shutil.rmtree(temp_out_dir)
@@ -127,7 +110,7 @@ def process_clickstream(
             with open(sfile, "r", encoding="utf-8") as sf:
                 for line in sf:
                     total_processed += 1
-                    # Timestamp nằm ở đầu dòng (ví dụ: 2018-06-15 12:34:56.000000)
+                    # Định dạng log cố định timestamp ở 19 ký tự đầu; bỏ qua dòng sau ngày chốt
                     ts_prefix = line[:19]
                     batch_id = get_batch_id_by_event_timestamp(ts_prefix)
 
@@ -147,7 +130,6 @@ def process_clickstream(
     print(f"  + Bị loại (> cutoff 31/08/2018): {excluded_count} dòng")
     print(f"  + Tổng dòng xử lý: {total_processed:,} dòng")
 
-    # Xóa thư mục cũ nếu có yêu cầu clean
     if clean and os.path.exists(output_dir):
         print(f"Đang làm sạch thư mục đích: {output_dir}")
         for item in os.listdir(output_dir):
@@ -161,7 +143,6 @@ def process_clickstream(
 
     os.makedirs(output_dir, exist_ok=True)
 
-    # Chuyển dữ liệu từ temp_out_dir sang output_dir và tạo _SUCCESS
     checksums = {}
     for b in BATCH_NAMES:
         target_batch_dir = os.path.join(output_dir, b)
@@ -171,13 +152,11 @@ def process_clickstream(
         dst_log = os.path.join(target_batch_dir, "access_log.txt")
         shutil.move(src_log, dst_log)
 
-        # Tính checksum và tạo marker _SUCCESS
         sha = calculate_sha256(dst_log)
         checksums[b] = sha
         write_success_marker(target_batch_dir, checksum=sha)
         print(f"Đã ghi {b}/access_log.txt ({counts[b]:,} dòng) & _SUCCESS (SHA256={sha[:16]}...)")
 
-    # Dọn dẹp thư mục tạm
     if os.path.exists(temp_out_dir):
         shutil.rmtree(temp_out_dir)
 
@@ -218,11 +197,9 @@ def main():
         sys.exit(1)
 
     if args.verify and len(sys.argv) == 2:
-        # Nếu chỉ truyền cờ --verify
         valid = verify_existing_raw(args.output_dir)
         sys.exit(0 if valid else 1)
 
-    # Chạy quy trình phân chia và đối soát
     success = process_clickstream(
         input_dir=args.input_dir,
         output_dir=args.output_dir,

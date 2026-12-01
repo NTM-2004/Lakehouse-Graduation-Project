@@ -1,11 +1,7 @@
 """
-streamlit/pages/kinh_doanh.py - Trang Giám đốc Kinh doanh: KPI UC-01 và UC-02 (B-606)
-Tác giả phụ trách: Kiên | Reviewer: Minh
-Mẫu triển khai: M-11
-Tham chiếu:
-- Design Serving: Mục III (Dashboard Kinh doanh, Quy tắc hiển thị, Nguồn của KPI trên dashboard, Executive Summary)
-- Design Serving: Mục VI (Không cộng gộp qua tháng, Không lưu đệm, Chỉ theo bang không theo danh mục)
-- Requirement v3: UC-01, UC-02, F14, F15
+B-606 | Mẫu: M-11 | Trang Giám đốc Kinh doanh (UC-01 & UC-02): đọc trực tiếp 4 bảng KPI
+(kpi_sales_month, kpi_sales_state_month, kpi_delivery_month, kpi_delivery_state_month) qua Dremio, không cache.
+Owner: Kiên | Reviewer: Minh
 """
 
 from __future__ import annotations
@@ -180,9 +176,7 @@ if warning_parts:
         "không xếp hạng các nhóm mang cờ): " + " | ".join(warning_parts) + "."
     )
 
-# ===========================================================================
-# PHẦN 1: UC-01 — KINH DOANH (kpi_sales_month & kpi_sales_state_month)
-# ===========================================================================
+# UC-01: Kinh doanh theo tháng và theo bang
 st.divider()
 st.header("1. Kinh doanh theo tháng & theo bang (UC-01)")
 
@@ -275,9 +269,7 @@ else:
         small_sample_note="Nhóm bang × tháng có cờ mẫu nhỏ (is_small_sample = true — không xếp hạng).",
     )
 
-# ===========================================================================
-# PHẦN 2: UC-02 — GIAO HÀNG & ĐÁNH GIÁ (kpi_delivery_month & kpi_delivery_state_month)
-# ===========================================================================
+# UC-02: Giao hàng và đánh giá theo tháng và theo bang
 st.divider()
 st.header("2. Giao hàng & Đánh giá theo tháng & theo bang (UC-02)")
 
@@ -387,9 +379,7 @@ else:
         ),
     )
 
-# ===========================================================================
-# PHẦN 3: EXECUTIVE SUMMARY (AI — GOOGLE GEMINI)
-# ===========================================================================
+# Nhận định nhanh, Executive Summary (AI) và xuất báo cáo
 state_filter_label = (
     f"các bang: {', '.join(selected_states)}" if selected_states else "toàn bộ bang"
 )

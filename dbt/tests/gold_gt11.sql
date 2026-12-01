@@ -1,14 +1,6 @@
 {#
-  dbt/tests/gold_gt11.sql - GT-11: Đơn quá hạn chưa giao khớp số Requirement (B-427)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-07
-  Mức: warn (Design Gold v2 - Kiểm thử Gold GT-11; Design Orchestration - Kiểm thử theo lượt)
-  Tham chiếu:
-  - Requirement v3 (UC-02: Đơn quá hạn chưa giao = 1.160 đơn = 1.103 AN-16 + 57 AN-14)
-  - Seed: dbt/seeds/an_expected.csv (B-017: an_id='AN-16', sub_code='total_overdue_undelivered')
-  - Macro: dbt/macros/cutoff_batch.sql (B-018: is_final_batch)
-
-  Chỉ chạy đối soát sau batch cuối (2018-08) ở mức warn; ở batch giữa trả về 0 dòng.
+  B-427 | Mẫu: M-07 | Owner: Kiên | Reviewer: Minh | Mức: warn
+  GT-11: Đối chiếu số đơn quá hạn chưa giao sau batch cuối với seed an_expected (AN-16).
 #}
 
 {{ config(severity='warn') }}

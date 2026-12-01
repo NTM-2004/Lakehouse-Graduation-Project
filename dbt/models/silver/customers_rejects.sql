@@ -6,14 +6,8 @@
 }}
 
 {#
-  dbt/models/silver/customers_rejects.sql - Bảng reject mức 1 cho silver.customers (B-303)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu: Design Bronze, Silver v2 (Cột bắt buộc mức 1 và bảng reject; silver.customers)
-
-  Quy tắc mức 1 (đối lập hoàn toàn với điều kiện lọc của silver.customers):
-  - Dòng thiếu khóa chính customer_id (NULL hoặc chuỗi rỗng sau TRIM) chuyển vào silver.customers_rejects.
-  - Giữ toàn bộ các cột Bronze của dòng và bổ sung cột reject_reason ở cuối.
+  B-303 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Bảng reject mức 1 của customers: giữ dòng thiếu customer_id cùng cột reject_reason.
 #}
 
 WITH bronze_src AS (

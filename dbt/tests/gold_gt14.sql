@@ -1,7 +1,6 @@
 {#
-  dbt/tests/gold_gt14.sql - GT-14: Cờ mẫu nhỏ, mẫu số bằng 0 trả NULL và order_growth (B-430)
-  Tác giả phụ trách: Hoàng | Reviewer: Minh
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-14; Mẫu nhỏ; Tăng trưởng đơn)
+  B-430 | Mẫu: M-07 | Owner: Hoàng | Reviewer: Minh | Mức: error
+  GT-14: Kiểm tra cờ mẫu nhỏ, phép chia mẫu số 0 trả NULL và quy tắc tính order_growth trên 8 bảng KPI.
 #}
 
 {{ config(severity='error') }}

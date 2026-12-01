@@ -1,10 +1,6 @@
 """
-streamlit/display_rules.py - Quy tắc hiển thị KPI, ghi chú, cờ mẫu nhỏ và giá trị rỗng (B-603)
-Tác giả phụ trách: Minh | Reviewer: Kiên
-Tham chiếu:
-- Design Serving: Mục III (Quy tắc hiển thị: Ghi chú giới hạn, Cờ mẫu nhỏ, Không xếp hạng, Giá trị rỗng)
-- Design Build: B-603 (đọc B-602: streamlit/kpi_notes.csv)
-- Requirement v3: F15, Mẫu nhỏ
+streamlit/display_rules.py - Quy tắc hiển thị KPI, cờ mẫu nhỏ và giá trị rỗng (B-603)
+Tác giả: Minh | Reviewer: Kiên
 """
 
 from __future__ import annotations
@@ -31,7 +27,6 @@ def _default_formulas_path() -> str:
 
 
 def load_kpi_formulas(csv_path: Optional[str] = None) -> List[Dict[str, str]]:
-    """Đọc danh sách công thức tính KPI từ streamlit/kpi_formulas.csv."""
     path = csv_path or _default_formulas_path()
     if not os.path.exists(path):
         return []
@@ -55,13 +50,11 @@ def load_kpi_formulas(csv_path: Optional[str] = None) -> List[Dict[str, str]]:
 
 
 def get_formulas_by_uc(uc_list: Iterable[str], csv_path: Optional[str] = None) -> List[Dict[str, str]]:
-    """Lọc danh sách công thức tính KPI theo một hoặc nhiều mã UC."""
     wanted = {u.strip().upper() for u in uc_list}
     return [row for row in load_kpi_formulas(csv_path) if row["uc"].upper() in wanted]
 
 
 def load_kpi_notes(csv_path: Optional[str] = None) -> List[Dict[str, str]]:
-    """Đọc toàn bộ danh sách ghi chú giới hạn KPI từ streamlit/kpi_notes.csv."""
     path = csv_path or _default_notes_path()
     if not os.path.exists(path):
         return []
@@ -82,7 +75,6 @@ def load_kpi_notes(csv_path: Optional[str] = None) -> List[Dict[str, str]]:
 
 
 def get_kpi_note(kpi_name: str, csv_path: Optional[str] = None) -> str:
-    """Tra cứu ghi chú giới hạn theo tên KPI; trả về chuỗi rỗng nếu ô Lưu ý trống."""
     target = kpi_name.strip()
     for row in load_kpi_notes(csv_path):
         if row["kpi_name"] == target:
@@ -91,13 +83,11 @@ def get_kpi_note(kpi_name: str, csv_path: Optional[str] = None) -> str:
 
 
 def get_notes_by_uc(uc_list: Iterable[str], csv_path: Optional[str] = None) -> List[Dict[str, str]]:
-    """Lọc danh sách ghi chú KPI theo một hoặc nhiều mã UC (ví dụ ['UC-04'])."""
     wanted = {u.strip().upper() for u in uc_list}
     return [row for row in load_kpi_notes(csv_path) if row["uc"].upper() in wanted]
 
 
 def is_missing(value: Any) -> bool:
-    """Kiểm tra giá trị NULL / NaN / None."""
     if value is None:
         return True
     try:
@@ -112,12 +102,7 @@ def format_kpi_value(
     decimals: int = 2,
     is_small: bool = False,
 ) -> str:
-    """
-    Định dạng giá trị KPI tuân thủ Quy tắc hiển thị (Design Serving):
-    - Tỷ lệ / trung bình (rate, number, currency, seconds) bị NULL -> '— (không đủ dữ liệu)', không hiển thị 0.
-    - Cột đếm / tổng (count, sum) bằng 0 -> hiển thị 0.
-    - Dòng có cờ mẫu nhỏ bật -> gắn nhãn cảnh báo '⚠️ Mẫu nhỏ' cạnh giá trị.
-    """
+    """Định dạng số KPI; tỷ lệ/trung bình rỗng hiện nhãn thiếu dữ liệu thay vì 0."""
     if kind in ("count", "sum"):
         if is_missing(value):
             formatted = "0" if kind == "count" else NULL_LABEL
@@ -141,11 +126,7 @@ def format_kpi_value(
 
 
 def should_flag_small_sample(row: pd.Series, column_name: str = "") -> bool:
-    """
-    Xác định có hiển thị nhãn mẫu nhỏ cho KPI trên một dòng hay không (Design Serving R51):
-    - Mọi KPI bật nhãn khi is_small_sample = True.
-    - Riêng KPI 'score_gap' (Chênh lệch điểm do giao trễ) bật nhãn cả khi is_small_gap_group = True.
-    """
+    """Kiểm tra cờ mẫu nhỏ; riêng score_gap xét thêm is_small_gap_group."""
     base_flag = bool(row.get("is_small_sample", False)) if not is_missing(row.get("is_small_sample")) else False
     if column_name == "score_gap":
         gap_flag = bool(row.get("is_small_gap_group", False)) if not is_missing(row.get("is_small_gap_group")) else False
@@ -160,17 +141,7 @@ def format_display_dataframe(
     inline_small_badge: bool = True,
     include_small_flag_col: bool = True,
 ) -> pd.DataFrame:
-    """
-    Tạo DataFrame hiển thị theo đúng Quy tắc hiển thị:
-    - Sắp xếp cố định theo khóa lát cắt (slice_cols), KHÔNG xếp hạng theo giá trị KPI.
-    - Khi inline_small_badge=True (mặc định cho đối chiếu F15): gắn nhãn '⚠️ Mẫu nhỏ' cạnh KPI.
-    - Khi inline_small_badge=False (dùng kèm render_kpi_table): giữ số sạch để tô nền vàng ô mẫu nhỏ.
-    - Giá trị tỷ lệ/trung bình NULL hiển thị '— (không đủ dữ liệu)'.
-
-    kpi_columns: {
-        'col_name': {'label': 'Tên hiển thị', 'kind': 'rate'|'number'|'count'|'currency'|'seconds', 'decimals': 2}
-    }
-    """
+    """Định dạng bảng KPI theo khóa lát cắt, giữ thứ tự cố định và không xếp hạng."""
     if df.empty:
         return pd.DataFrame()
 
@@ -217,13 +188,7 @@ def render_kpi_table(
     no_data_label: str = "Not available",
     small_sample_note: Optional[str] = None,
 ) -> None:
-    """
-    Hiển thị bảng KPI sạch trên giao diện Streamlit:
-    - Không chèn chuỗi '⚠️ Mẫu nhỏ' vào từng ô gây tràn chữ.
-    - Tô nền vàng nổi bật các ô thuộc dòng/cột có cờ mẫu nhỏ (is_small_sample hoặc is_small_gap_group
-      cho score_gap) kèm dòng chú thích ngắn gọn ngay phía trên bảng.
-    - Hỗ trợ hiển thị nhãn `no_data_label` (ví dụ 'Not available') với chữ xám nghiêng cho các dòng không có dữ liệu.
-    """
+    """Hiển thị bảng KPI, tô nền vàng các ô có cờ mẫu nhỏ kèm chú thích."""
     if df.empty:
         return
 
@@ -308,10 +273,7 @@ def render_kpi_table(
 
 
 def render_kpi_notes_panel(uc_list: Iterable[str], title: str = "Ghi chú giới hạn các KPI") -> None:
-    """
-    Hiển thị ghi chú giới hạn từ Requirement v3 (cột Lưu ý) kèm giải thích cách tính KPI ngay trên dashboard.
-    Theo Design Serving R50: KPI có ô Lưu ý trống thì không hiển thị ghi chú giới hạn.
-    """
+    """Hiển thị ghi chú giới hạn và công thức KPI theo danh sách UC."""
     notes = [item for item in get_notes_by_uc(uc_list) if item["note"]]
     formulas = get_formulas_by_uc(uc_list)
     if not notes and not formulas:

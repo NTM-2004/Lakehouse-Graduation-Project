@@ -1,13 +1,6 @@
 {#
-  dbt/tests/gold_gt07.sql - GT-07: Mỗi phiên có tối đa một sự kiện mua (B-423)
-  Tác giả phụ trách: Minh | Reviewer: Hoàng
-  Mẫu triển khai: M-07
-  Mức: error (Design Gold v2 - Kiểm thử Gold GT-07, Quy tắc Kết quả lặp lại)
-
-  Kiểm tra:
-  - Mỗi phiên trong silver.clickstream_events có tối đa 1 sự kiện purchase,
-    để order_id và purchase_amount ở gold.fact_session luôn xác định duy nhất.
-  - Phiên có has_purchase = true ở gold.fact_session phải khớp đúng 1 sự kiện purchase ở Silver.
+  B-423 | Mẫu: M-07 | Owner: Minh | Reviewer: Hoàng | Mức: error
+  GT-07: Đảm bảo mỗi phiên chỉ có tối đa 1 sự kiện purchase để order_id và purchase_amount xác định duy nhất.
 #}
 
 {{ config(severity='error') }}

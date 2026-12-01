@@ -1,15 +1,6 @@
 {#
-  dbt/models/gold/kpi_sales_month.sql - Bảng KPI UC-01 theo tháng mua (B-409)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-06
-  Tham chiếu:
-  - Requirement v3 (UC-01: Doanh thu đặt mua, Số đơn hợp lệ, Tăng trưởng đơn, Giá trị trung bình đơn, Tỷ lệ hủy; Mẫu nhỏ)
-  - Design Gold v2 (Mục V: Bảng lát cắt, Mẫu cột chung, Thành phần theo UC-01; Mục VII: Tháng không có đơn)
-  - dbt/schema_contract.yml (gold_tables.kpi_sales_month - 10 cột)
-
-  Lát cắt: year_month (mọi tháng có mặt trong dim_date, 24 dòng kể cả tháng không có đơn).
-  Cờ mẫu nhỏ: tháng dưới 100 đơn hợp lệ (n_obs = n_valid_orders).
-  order_growth: NULL nếu không có tháng liền trước hoặc tháng trước dưới 100 đơn hợp lệ.
+  B-409 | Mẫu: M-06 | Owner: Kiên | Reviewer: Minh
+  KPI doanh thu UC-01 theo tháng mua (đủ mọi tháng trong dim_date); mẫu nhỏ < 100 đơn hợp lệ, order_growth=NULL nếu tháng trước < 100 đơn.
 #}
 
 {{

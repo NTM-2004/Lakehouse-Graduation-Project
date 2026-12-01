@@ -1,8 +1,6 @@
 {#
-  generate_schema_name.sql - Tùy biến định danh schema cho dbt (T-03)
-  Mặc định dbt ghép target.schema với custom schema (ví dụ: silver_silver, silver_gold).
-  Macro này ghi đè logic mặc định: nếu model chỉ định schema (ví dụ 'silver' hoặc 'gold')
-  thì dùng trực tiếp schema đó thay vì ghép chuỗi.
+  T-03 | Ghi đè tên schema của dbt để dùng thẳng custom_schema_name (silver, gold) thay vì ghép target_custom.
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro generate_schema_name(custom_schema_name, node) -%}

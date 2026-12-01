@@ -6,23 +6,9 @@
 }}
 
 {#
-  dbt/models/silver/order_reviews.sql - Mô hình Silver cho bảng đánh giá đơn hàng Olist (B-315)
-  Tác giả phụ trách: Kiên | Reviewer: Minh
-  Mẫu triển khai: M-03
-  Tham chiếu:
-  - Design Bronze, Silver v2 (Mục I: Loại trùng, Cột bắt buộc mức 1, Bảng tra cờ R2 & T1; Mục IV: silver.order_reviews)
-  - dbt/schema_contract.yml (silver_tables.order_reviews - 10 cột)
-
-  Luồng xử lý:
-  1. Đọc bronze_olist.order_reviews, tách lỗi mức 1 (thiếu review_id hoặc order_id)
-     TRƯỚC KHI gọi latest_snapshot (theo quy tắc của latest_snapshot.sql).
-  2. Loại trùng theo khóa ghép (review_id, order_id) bằng macro latest_snapshot (giữ bản chụp batch_seq lớn nhất).
-  3. Ép kiểu an toàn (safe_cast):
-     - review_score -> INTEGER (Dremio 25.0 không có kiểu TINYINT; NULL khi chưa trả lời)
-     - review_creation_date -> ép TIMESTAMP rồi CAST sang DATE để bỏ phần giờ (gồm 85 dòng 01:00:00)
-     - review_answer_timestamp -> TIMESTAMP (NULL khi chưa trả lời)
-  4. Nối LEFT JOIN silver.orders để gắn cờ R2 (REVIEW_BEFORE_PURCHASE):
-     review_creation_date < CAST(order_purchase_timestamp AS DATE), cùng các cờ T1:<cột>.
+  B-315 | Mẫu: M-03 | Owner: Kiên | Reviewer: Minh
+  Đọc bronze_olist.order_reviews -> lọc lỗi mức 1 trước latest_snapshot theo (review_id, order_id),
+  ép kiểu (bỏ phần giờ ở review_creation_date) và nối silver.orders gắn cờ R2 (đánh giá trước ngày mua), T1.
 #}
 
 WITH bronze_src AS (

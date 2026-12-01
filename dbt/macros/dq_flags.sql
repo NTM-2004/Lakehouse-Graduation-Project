@@ -1,6 +1,6 @@
 {#
-  dq_flags.sql - Macro xử lý cờ chất lượng dữ liệu dq_flag (B-019)
-  Cột chứa một hoặc nhiều mã cờ cách nhau bằng dấu phẩy; NULL là sạch.
+  B-019 | Mẫu: M-02 | Kiểm tra và ghép cột cờ chất lượng dq_flag (ngăn cách dấu phẩy; NULL là sạch).
+  Owner: Minh | Reviewer: Kiên
 #}
 
 {% macro has_flag(flag_col, flag_code) %}
@@ -25,11 +25,7 @@
 {% endmacro %}
 
 {% macro build_dq_flag(flag_expr_pairs) %}
-  {#
-    flag_expr_pairs: danh sách các tuple (mã cờ, điều kiện boolean)
-    Xử lý danh sách rỗng để tránh lỗi cú pháp SQL.
-    Sử dụng toán tử ghép chuỗi chuẩn ANSI || để tương thích hoàn toàn với Dremio.
-  #}
+  {# Ghép mã cờ bằng toán tử || chuẩn ANSI để tương thích Dremio; danh sách rỗng trả NULL #}
   {% if not flag_expr_pairs %}
     CAST(NULL AS VARCHAR)
   {% else %}

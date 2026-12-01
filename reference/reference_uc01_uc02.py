@@ -1,12 +1,6 @@
 """
-reference/reference_uc01_uc02.py - Tính giá trị tham chiếu KPI UC-01 và UC-02 trực tiếp từ Raw CSV (B-433)
-Tác giả phụ trách: Hoàng | Reviewer: Minh
-Mẫu triển khai: M-12
-Tham chiếu:
-- Requirement v3 (Quy ước chung: Đơn hợp lệ, Đơn hủy, Đơn đã giao, Đơn quá hạn chưa giao, Đánh giá; UC-01, UC-02)
-- Design Bronze, Silver v2 (Bảng tra cờ D1, D2, D4, R2)
-- Design Gold v2 (kpi_sales_month, kpi_sales_state_month, kpi_delivery_month, kpi_delivery_state_month)
-- Design Deployment (Mục III: Giá trị tham chiếu - độc lập với Bronze, Silver, Gold)
+B-433 | Mẫu: M-12 | Tính giá trị tham chiếu KPI UC-01 và UC-02 trực tiếp từ Raw CSV (độc lập với Bronze/Silver/Gold).
+Owner: Hoàng | Reviewer: Minh
 """
 
 import os
