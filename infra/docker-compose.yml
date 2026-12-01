@@ -185,6 +185,7 @@ services:
       - "32010:32010"
     volumes:
       - dremio-data:/opt/dremio/data
+      - ./dremio.conf:/opt/dremio/conf/dremio.conf:ro
     networks:
       - lakehouse-net
     healthcheck:
