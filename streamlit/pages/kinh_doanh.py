@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Dict, List, Sequence
+from typing import Dict, List
 
 import pandas as pd
 import streamlit as st
@@ -25,12 +25,6 @@ if STREAMLIT_ROOT not in sys.path:
 import display_rules
 import dremio_client
 import executive_summary
-
-st.set_page_config(
-    page_title="Kinh doanh & Giao hàng (UC-01, UC-02) - Lakehouse BI",
-    page_icon="💼",
-    layout="wide",
-)
 
 
 def _render_kpi_caption(kpi_name: str) -> None:
@@ -45,26 +39,6 @@ def _flag_true_mask(df: pd.DataFrame, col_name: str) -> pd.Series:
     if col_name not in df.columns:
         return pd.Series([False] * len(df), index=df.index)
     return df[col_name].fillna(False).astype(bool)
-
-
-def _append_gap_flag_column(
-    display_df: pd.DataFrame,
-    source_df: pd.DataFrame,
-    slice_cols: Sequence[str],
-) -> pd.DataFrame:
-    """
-    Bổ sung cột cảnh báo cờ nhóm giao trễ (is_small_gap_group) ngay cạnh cột Cảnh báo mẫu nhỏ
-    để minh bạch cho KPI Chênh lệch điểm do giao trễ (Design Serving R51).
-    """
-    if display_df.empty or "is_small_gap_group" not in source_df.columns:
-        return display_df
-
-    sorted_src = source_df.sort_values(by=list(slice_cols), ascending=True).reset_index(drop=True)
-    out = display_df.copy()
-    out["Cảnh báo nhóm giao trễ"] = _flag_true_mask(sorted_src, "is_small_gap_group").apply(
-        lambda flag: display_rules.SMALL_SAMPLE_BADGE if flag else ""
-    )
-    return out
 
 
 st.title("Dashboard Giám đốc Kinh doanh (UC-01 & UC-02)")
@@ -271,14 +245,11 @@ sales_month_cols: Dict[str, Dict[str, object]] = {
     "cancel_rate": {"label": "Tỷ lệ hủy", "kind": "rate", "decimals": 2},
     "order_growth": {"label": "Tăng trưởng đơn", "kind": "rate", "decimals": 2},
 }
-st.dataframe(
-    display_rules.format_display_dataframe(
-        sales_m_df,
-        slice_cols=["year_month"],
-        kpi_columns=sales_month_cols,
-    ),
-    use_container_width=True,
-    hide_index=True,
+display_rules.render_kpi_table(
+    sales_m_df,
+    slice_cols=["year_month"],
+    kpi_columns=sales_month_cols,
+    small_sample_note="Tháng có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
 )
 
 st.subheader("1.2. So sánh kinh doanh theo bang × tháng (`gold.kpi_sales_state_month`)")
@@ -297,14 +268,11 @@ sales_state_cols: Dict[str, Dict[str, object]] = {
 if sales_s_df.empty:
     st.info("Không có dòng nào trong bảng `kpi_sales_state_month` khớp điều kiện lọc.")
 else:
-    st.dataframe(
-        display_rules.format_display_dataframe(
-            sales_s_df,
-            slice_cols=["customer_state", "year_month"],
-            kpi_columns=sales_state_cols,
-        ),
-        use_container_width=True,
-        hide_index=True,
+    display_rules.render_kpi_table(
+        sales_s_df,
+        slice_cols=["customer_state", "year_month"],
+        kpi_columns=sales_state_cols,
+        small_sample_note="Nhóm bang × tháng có cờ mẫu nhỏ (is_small_sample = true — không xếp hạng).",
     )
 
 # ===========================================================================
@@ -391,16 +359,15 @@ delivery_cols: Dict[str, Dict[str, object]] = {
     "n_scored_late": {"label": "Đơn giao trễ có điểm", "kind": "count"},
     "n_overdue_undelivered": {"label": "Đơn quá hạn chưa giao", "kind": "count"},
 }
-delivery_month_display = _append_gap_flag_column(
-    display_rules.format_display_dataframe(
-        delivery_m_df,
-        slice_cols=["year_month"],
-        kpi_columns=delivery_cols,
-    ),
+display_rules.render_kpi_table(
     delivery_m_df,
     slice_cols=["year_month"],
+    kpi_columns=delivery_cols,
+    small_sample_note=(
+        "Ô có cờ mẫu nhỏ (is_small_sample = true hoặc is_small_gap_group = true riêng cho "
+        "Chênh lệch điểm do giao trễ — không xếp hạng)."
+    ),
 )
-st.dataframe(delivery_month_display, use_container_width=True, hide_index=True)
 
 st.subheader("2.2. So sánh giao hàng & đánh giá theo bang × tháng (`gold.kpi_delivery_state_month`)")
 st.caption(
@@ -410,16 +377,15 @@ st.caption(
 if delivery_s_df.empty:
     st.info("Không có dòng nào trong bảng `kpi_delivery_state_month` khớp điều kiện lọc.")
 else:
-    delivery_state_display = _append_gap_flag_column(
-        display_rules.format_display_dataframe(
-            delivery_s_df,
-            slice_cols=["customer_state", "year_month"],
-            kpi_columns=delivery_cols,
-        ),
+    display_rules.render_kpi_table(
         delivery_s_df,
         slice_cols=["customer_state", "year_month"],
+        kpi_columns=delivery_cols,
+        small_sample_note=(
+            "Ô có cờ mẫu nhỏ (is_small_sample = true hoặc is_small_gap_group = true riêng cho "
+            "Chênh lệch điểm do giao trễ — không xếp hạng)."
+        ),
     )
-    st.dataframe(delivery_state_display, use_container_width=True, hide_index=True)
 
 # ===========================================================================
 # PHẦN 3: EXECUTIVE SUMMARY (AI — GOOGLE GEMINI)

@@ -10,6 +10,7 @@ Tham chiếu:
 
 from __future__ import annotations
 
+import datetime
 import os
 import sys
 
@@ -24,12 +25,6 @@ if STREAMLIT_ROOT not in sys.path:
 import display_rules
 import dremio_client
 import executive_summary
-
-st.set_page_config(
-    page_title="Hành vi duyệt web (UC-04) - Lakehouse BI",
-    page_icon="🧭",
-    layout="wide",
-)
 
 st.title("Phân tích Hành vi duyệt web (UC-04)")
 st.caption("Đối tượng: Chuyên viên phân tích hành vi | Nguồn: `gold.kpi_funnel_day` (truy vấn trực tiếp qua Dremio Arrow Flight SQL, không lưu đệm)")
@@ -47,23 +42,79 @@ if df_day.empty:
 
 df_day["session_date"] = pd.to_datetime(df_day["session_date"]).dt.date
 
-# 2. Bộ lọc thời gian: khoảng ngày (mặc định toàn bộ)
+# 2. Bộ lọc thời gian thân thiện: hỗ trợ chọn nhanh theo khoảng tháng, 30/90 ngày hoặc 2 ô Từ ngày / Đến ngày
 min_date = df_day["session_date"].min()
 max_date = df_day["session_date"].max()
+available_months = sorted(
+    pd.to_datetime(df_day["session_date"]).dt.strftime("%Y-%m").unique().tolist()
+)
 
 with st.sidebar:
     st.header("Bộ lọc thời gian")
-    date_range = st.date_input(
-        "Khoảng ngày (session_date)",
-        value=(min_date, max_date),
-        min_value=min_date,
-        max_value=max_date,
+    filter_mode = st.radio(
+        "Chế độ lọc",
+        options=[
+            "Toàn bộ",
+            "Theo khoảng tháng",
+            "30 ngày gần nhất",
+            "90 ngày gần nhất",
+            "Chọn ngày cụ thể",
+        ],
+        index=0,
     )
 
-if isinstance(date_range, (tuple, list)) and len(date_range) == 2:
-    start_date, end_date = date_range[0], date_range[1]
-else:
-    start_date, end_date = min_date, max_date
+    if filter_mode == "Toàn bộ":
+        start_date, end_date = min_date, max_date
+    elif filter_mode == "Theo khoảng tháng" and len(available_months) >= 2:
+        start_m, end_m = st.select_slider(
+            "Khoảng tháng",
+            options=available_months,
+            value=(available_months[0], available_months[-1]),
+        )
+        start_date = max(min_date, pd.Period(start_m, freq="M").start_time.date())
+        end_date = min(max_date, pd.Period(end_m, freq="M").end_time.date())
+    elif filter_mode == "30 ngày gần nhất":
+        start_date = max(min_date, max_date - datetime.timedelta(days=29))
+        end_date = max_date
+    elif filter_mode == "90 ngày gần nhất":
+        start_date = max(min_date, max_date - datetime.timedelta(days=89))
+        end_date = max_date
+    else:
+        saved_start = st.session_state.get("hanh_vi_custom_start", min_date)
+        saved_end = st.session_state.get("hanh_vi_custom_end", max_date)
+        saved_start = min(max(saved_start, min_date), max_date)
+        saved_end = min(max(saved_end, min_date), max_date)
+
+        with st.form("hanh_vi_custom_date_form"):
+            input_start = st.date_input(
+                "Từ ngày",
+                value=saved_start,
+                min_value=min_date,
+                max_value=max_date,
+            )
+            input_end = st.date_input(
+                "Đến ngày",
+                value=saved_end,
+                min_value=min_date,
+                max_value=max_date,
+            )
+            submitted = st.form_submit_button("Tìm kiếm", use_container_width=True)
+
+        if submitted:
+            if input_start > input_end:
+                st.warning("Ngày bắt đầu đang lớn hơn ngày kết thúc; tự động hoán đổi.")
+                input_start, input_end = input_end, input_start
+            st.session_state["hanh_vi_custom_start"] = input_start
+            st.session_state["hanh_vi_custom_end"] = input_end
+
+        start_date = st.session_state.get("hanh_vi_custom_start", saved_start)
+        end_date = st.session_state.get("hanh_vi_custom_end", saved_end)
+
+    st.caption(
+        f"Đang xem: **{start_date}** → **{end_date}**. "
+        "Trang Hành vi thống kê theo ngày (`kpi_funnel_day`) để theo dõi biến động phễu duyệt web từng ngày "
+        "và hỗ trợ lọc khoảng ngày tùy ý."
+    )
 
 filtered_df = df_day[
     (df_day["session_date"] >= start_date) & (df_day["session_date"] <= end_date)
@@ -173,12 +224,12 @@ kpi_columns = {
     "step_rate_view_cart": {"label": "Bước: View → Cart", "kind": "rate", "decimals": 2},
     "step_rate_cart_purchase": {"label": "Bước: Cart → Purchase", "kind": "rate", "decimals": 2},
 }
-display_df = display_rules.format_display_dataframe(
+display_rules.render_kpi_table(
     filtered_df,
     slice_cols=["session_date"],
     kpi_columns=kpi_columns,
+    small_sample_note="Ngày có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
 )
-st.dataframe(display_df, use_container_width=True, hide_index=True)
 
 # 7. Executive Summary (AI - Google Gemini)
 executive_summary.render_executive_summary_section(

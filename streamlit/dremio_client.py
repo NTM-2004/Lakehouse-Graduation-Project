@@ -122,6 +122,27 @@ def load_kpi_table(
     return query_sql(sql)
 
 
+def load_available_system_months(
+    catalog: str = DREMIO_CATALOG,
+    schema: str = GOLD_SCHEMA,
+) -> list[str]:
+    """
+    Lấy danh sách các tháng (year_month) thuộc các batch đã nạp từ bảng KPI Gold `kpi_sales_month`
+    (thuộc 8 bảng KPI được phép đọc, không lưu đệm) để đồng bộ trục tháng hiển thị.
+    """
+    sql = (
+        f'SELECT DISTINCT "year_month" FROM "{catalog}"."{schema}"."kpi_sales_month" '
+        'ORDER BY "year_month" ASC'
+    )
+    try:
+        df = query_sql(sql)
+    except Exception:
+        return []
+    if df.empty or "year_month" not in df.columns:
+        return []
+    return sorted(df["year_month"].dropna().astype(str).unique().tolist())
+
+
 def check_connection() -> bool:
     """Kiểm tra nhanh kết nối Arrow Flight SQL tới Dremio."""
     df = query_sql("SELECT 1 AS ok")

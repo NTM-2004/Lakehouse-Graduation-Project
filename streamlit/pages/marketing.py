@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Optional, Sequence
 
+import pandas as pd
 import streamlit as st
 
 # Đảm bảo import được các module dùng chung ở thư mục gốc streamlit/
@@ -24,11 +26,49 @@ import display_rules
 import dremio_client
 import executive_summary
 
-st.set_page_config(
-    page_title="Phễu Marketing Lead → Deal (UC-03) - Lakehouse BI",
-    page_icon="📣",
-    layout="wide",
-)
+NOT_AVAILABLE_LABEL = "Not available"
+
+
+def _expand_continuous_months(
+    df_month: pd.DataFrame,
+    reference_months: Optional[Sequence[str]] = None,
+) -> pd.DataFrame:
+    """
+    Mở rộng chuỗi tháng liên tục theo toàn bộ khoảng tháng đã nạp của hệ thống
+    (kết hợp các tháng có trong dữ liệu lead và `reference_months` từ các batch đã nạp).
+    Các tháng không có lead được giữ lại trên trục thời gian với giá trị NULL
+    (để biểu đồ không bị kéo tụt về 0 và bảng chi tiết hiển thị 'Not available').
+    """
+    if df_month.empty or "year_month" not in df_month.columns:
+        return df_month.copy()
+
+    cleaned = df_month.copy()
+    cleaned["year_month"] = cleaned["year_month"].astype(str)
+    cleaned = cleaned.sort_values("year_month", ascending=True).reset_index(drop=True)
+
+    all_month_strs = cleaned["year_month"].tolist()
+    if reference_months:
+        all_month_strs.extend(str(m) for m in reference_months if m)
+
+    try:
+        periods = pd.PeriodIndex(all_month_strs, freq="M")
+    except Exception:
+        return cleaned
+
+    full_periods = pd.period_range(start=periods.min(), end=periods.max(), freq="M")
+    full_months = pd.DataFrame({"year_month": [str(p) for p in full_periods]})
+    expanded = full_months.merge(cleaned, on="year_month", how="left")
+    if "is_small_sample" in expanded.columns:
+        expanded["is_small_sample"] = expanded["is_small_sample"].fillna(False).astype(bool)
+    return expanded
+
+
+def _no_lead_month_mask(df_month: pd.DataFrame) -> pd.Series:
+    """Xác định các dòng tháng không có dữ liệu lead (NULL hoặc n_leads == 0)."""
+    if df_month.empty or "n_leads" not in df_month.columns:
+        return pd.Series([False] * len(df_month), index=df_month.index)
+    n_leads = pd.to_numeric(df_month["n_leads"], errors="coerce")
+    return n_leads.isna() | (n_leads <= 0)
 
 st.title("Phân tích Phễu Marketing Lead → Deal (UC-03)")
 st.caption(
@@ -49,8 +89,8 @@ if df_month.empty and df_origin.empty:
     st.stop()
 
 if not df_month.empty:
-    df_month["year_month"] = df_month["year_month"].astype(str)
-    df_month = df_month.sort_values("year_month", ascending=True).reset_index(drop=True)
+    system_months = dremio_client.load_available_system_months()
+    df_month = _expand_continuous_months(df_month, reference_months=system_months)
 
 if not df_origin.empty:
     df_origin["origin"] = df_origin["origin"].astype(str)
@@ -124,6 +164,14 @@ else:
             f"trong khoảng hiển thị: {', '.join(small_months)}."
         )
 
+    no_lead_mask = _no_lead_month_mask(filtered_month_df)
+    no_lead_months = filtered_month_df.loc[no_lead_mask, "year_month"].tolist()
+    if no_lead_months:
+        st.info(
+            f"ℹ️ Có **{len(no_lead_months)}** tháng không có dữ liệu lead trong khoảng hiển thị "
+            f"({', '.join(no_lead_months)}); các chỉ số của những tháng này được hiển thị là `{NOT_AVAILABLE_LABEL}`."
+        )
+
     tab_rates, tab_close_days, tab_volume = st.tabs(
         [
             "Tỷ lệ lead → deal & Chốt trong 30 ngày",
@@ -171,12 +219,14 @@ else:
         )
 
     st.subheader("Bảng KPI chi tiết theo tháng (sắp theo year_month, không xếp hạng)")
-    display_month_df = display_rules.format_display_dataframe(
+    display_rules.render_kpi_table(
         filtered_month_df,
         slice_cols=["year_month"],
         kpi_columns=UC03_KPI_COLUMNS,
+        no_data_mask=no_lead_mask,
+        no_data_label=NOT_AVAILABLE_LABEL,
+        small_sample_note="Tháng có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
     )
-    st.dataframe(display_month_df, use_container_width=True, hide_index=True)
 
 # ===========================================================================
 # PHẦN B: SO SÁNH THEO NGUỒN LEAD TOÀN KỲ (kpi_lead_origin — không lọc tháng)
@@ -229,12 +279,12 @@ else:
         )
 
     st.subheader("Bảng KPI chi tiết theo nguồn lead (toàn kỳ, sắp theo origin, không xếp hạng)")
-    display_origin_df = display_rules.format_display_dataframe(
+    display_rules.render_kpi_table(
         df_origin,
         slice_cols=["origin"],
         kpi_columns=UC03_KPI_COLUMNS,
+        small_sample_note="Nguồn lead có cờ mẫu nhỏ (is_small_sample = true — cần thận trọng khi diễn giải, không xếp hạng).",
     )
-    st.dataframe(display_origin_df, use_container_width=True, hide_index=True)
 
 # ===========================================================================
 # PHẦN C: EXECUTIVE SUMMARY (AI - Google Gemini)

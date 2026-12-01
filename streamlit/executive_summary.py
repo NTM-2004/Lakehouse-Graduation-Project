@@ -17,6 +17,7 @@ Quy tắc bắt buộc:
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 from typing import Dict, Iterable, List, Optional
@@ -26,6 +27,8 @@ import pandas as pd
 import streamlit as st
 
 import display_rules
+import quick_insights
+import report_exporter
 
 GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "60"))
 
@@ -148,12 +151,14 @@ def render_executive_summary_section(
     uc_list: Iterable[str],
 ) -> None:
     """
-    Hiển thị khối Executive Summary trên trang Streamlit:
-    - Chỉ gọi API khi người dùng bấm nút.
-    - Gắn khóa lưu theo cả trang và bộ lọc để không hiện bản tóm tắt cũ khi đổi khoảng thời gian.
-    - Gắn nhãn rõ là nội dung do AI tạo.
-    - Khi lỗi: hiện thông báo lỗi, không làm gián đoạn phần KPI của dashboard.
+    Hiển thị khối phân tích và báo cáo cuối trang Streamlit:
+    1. Nhận định nhanh tự động (rule-based, chỉ xét nhóm đủ mẫu).
+    2. Executive Summary (AI — Google Gemini): chỉ gọi API khi người dùng bấm nút.
+    3. Xuất file báo cáo đơn giản (.md và .html).
     """
+    uc_items = list(uc_list)
+    insights_list = quick_insights.render_quick_insights(page_key, kpi_tables)
+
     st.divider()
     st.subheader("Executive Summary (AI)")
     st.caption(
@@ -174,7 +179,7 @@ def render_executive_summary_section(
                     page_title=page_title,
                     filter_description=filter_description,
                     kpi_tables=kpi_tables,
-                    uc_list=uc_list,
+                    uc_list=uc_items,
                 )
                 st.session_state[state_key] = summary_text
             except Exception as exc:
@@ -185,5 +190,49 @@ def render_executive_summary_section(
 
     saved_summary: Optional[str] = st.session_state.get(state_key)
     if saved_summary:
-        st.info("🤖 **Nội dung do AI tạo (Google Gemini)** — chỉ mang tính tổng hợp từ các chỉ số đang hiển thị.")
+        st.info("**Nội dung do AI tạo (Google Gemini)** — tổng hợp từ các chỉ số đang hiển thị.")
         st.markdown(saved_summary)
+
+    st.divider()
+    st.subheader("Xuất báo cáo")
+    st.caption(
+        "Tải bản tổng hợp gồm bộ lọc, nhận định nhanh, tóm tắt AI (nếu đã tạo), "
+        "bảng số liệu và cách tính KPI. Mở tệp HTML bằng trình duyệt và nhấn Ctrl+P để lưu PDF."
+    )
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
+    md_content = report_exporter.build_markdown_report(
+        page_title=page_title,
+        filter_description=filter_description,
+        quick_insights_list=insights_list,
+        kpi_tables=kpi_tables,
+        uc_list=uc_items,
+        ai_summary=saved_summary,
+    )
+    html_content = report_exporter.build_html_report(
+        page_title=page_title,
+        filter_description=filter_description,
+        quick_insights_list=insights_list,
+        kpi_tables=kpi_tables,
+        uc_list=uc_items,
+        ai_summary=saved_summary,
+    )
+
+    col_dl1, col_dl2 = st.columns(2)
+    with col_dl1:
+        st.download_button(
+            label="Tải tệp Markdown (.md)",
+            data=md_content.encode("utf-8"),
+            file_name=f"bao_cao_{page_key}_{stamp}.md",
+            mime="text/markdown; charset=utf-8",
+            key=f"dl_md_{page_key}",
+            use_container_width=True,
+        )
+    with col_dl2:
+        st.download_button(
+            label="Tải tệp HTML (.html)",
+            data=html_content.encode("utf-8"),
+            file_name=f"bao_cao_{page_key}_{stamp}.html",
+            mime="text/html; charset=utf-8",
+            key=f"dl_html_{page_key}",
+            use_container_width=True,
+        )
