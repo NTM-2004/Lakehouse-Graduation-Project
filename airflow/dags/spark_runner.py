@@ -21,12 +21,8 @@ SPARK_CONTAINER_NAME = os.getenv("SPARK_CONTAINER_NAME", "spark")
 SPARK_SCRIPTS_DIR = os.getenv("SPARK_SCRIPTS_DIR", "/home/spark")
 SPARK_SUBMIT_BIN = os.getenv("SPARK_SUBMIT_BIN", "/opt/spark/bin/spark-submit")
 
-BRONZE_SCRIPTS = [
-    "bronze_csv.py",         # B-202 (Olist 9 bảng CSV)
-    "bronze_marketing.py",   # B-203 (Marketing JSONL)
-    "bronze_clickstream.py", # B-204 (Clickstream access_log.txt)
-]
-GATEKEEPER_SCRIPT = "gatekeeper.py"  # B-205
+BRONZE_BATCH_SCRIPT = "run_batch_bronze.py"  # Gộp B-202, B-203, B-204 trong 1 SparkSession (1 JVM)
+GATEKEEPER_SCRIPT = "gatekeeper.py"          # B-205
 
 
 def _exec_in_spark_container(command: List[str], container_name: str = SPARK_CONTAINER_NAME) -> subprocess.CompletedProcess:
@@ -56,7 +52,7 @@ def kill_stale_spark_processes(
         "pkill",
         "-9",
         "-f",
-        "org.apache.spark.deploy.SparkSubmit|bronze_csv.py|bronze_marketing.py|bronze_clickstream.py|gatekeeper.py",
+        "org.apache.spark.deploy.SparkSubmit|run_batch_bronze.py|bronze_csv.py|bronze_marketing.py|bronze_clickstream.py|gatekeeper.py",
     ]
     res = _exec_in_spark_container(kill_cmd, container_name=container_name)
     if res.returncode == 0 and wait_seconds > 0:
@@ -102,19 +98,17 @@ def run_bronze_ingestion(
     container_name: str = SPARK_CONTAINER_NAME,
 ) -> List[Dict[str, object]]:
     """
-    Bước Raw -> Bronze: chạy lần lượt 3 tác vụ Spark nạp CSV, Marketing và Clickstream (B-202..B-204).
+    Bước Raw -> Bronze: chạy tuần tự 3 nguồn CSV, Marketing và Clickstream (B-202..B-204)
+    trong cùng 1 SparkSession qua run_batch_bronze.py để cắt 2 lần khởi động JVM.
     """
-    results: List[Dict[str, object]] = []
-    for script in BRONZE_SCRIPTS:
-        res = run_spark_script(script, batch_id=batch_id, container_name=container_name)
-        results.append(
-            {
-                "script": script,
-                "batch_id": batch_id,
-                "returncode": res["returncode"],
-            }
-        )
-    return results
+    res = run_spark_script(BRONZE_BATCH_SCRIPT, batch_id=batch_id, container_name=container_name)
+    return [
+        {
+            "script": BRONZE_BATCH_SCRIPT,
+            "batch_id": batch_id,
+            "returncode": res["returncode"],
+        }
+    ]
 
 
 def _parse_rows_in_from_output(output: str) -> Optional[int]:

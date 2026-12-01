@@ -50,6 +50,27 @@ SILVER_TABLES = [
     "leads",
     "clickstream_events",
 ]
+# 5 bảng tĩnh chỉ có dữ liệu ở batch bulk; 3 batch tăng trưởng (2018-06..08) không cần dựng lại
+BULK_BATCH_ID = "bulk_2016-09_2018-05"
+FINAL_BATCH_ID = "2018-08"
+SILVER_STATIC_TABLES = [
+    "customers",
+    "products",
+    "sellers",
+    "product_category_translation",
+    "geolocation",
+]
+SILVER_STATIC_MODELS = [
+    "customers",
+    "customers_rejects",
+    "products",
+    "products_rejects",
+    "sellers",
+    "sellers_rejects",
+    "product_category_translation",
+    "product_category_translation_rejects",
+    "geolocation",
+]
 GOLD_TABLES = GOLD_DIMENSIONS + GOLD_FACTS + GOLD_KPIS
 
 
@@ -171,6 +192,12 @@ def run_dbt_silver(
     # Gộp seed + Silver trong 1 lệnh dbt build để bỏ 1 lần khởi động/parse CLI (vẫn giữ --no-partial-parse).
     # Loại trừ gold_gt* khỏi bước Silver vì một số test Gold (vd: gold_gt04, gt05, gt07, gt08)
     # tham chiếu cả bảng Silver lẫn Gold; chúng sẽ chạy ở bước run_dbt_gold sau khi Gold được dựng.
+    # Ở 3 batch tăng trưởng (2018-06..08), bỏ dựng lại 9 model tĩnh (5 bảng tĩnh + 4 rejects tĩnh)
+    # vì dữ liệu của chúng chỉ có ở batch bulk và không đổi qua các batch sau.
+    excludes = ["gold_gt*"]
+    if batch_id != BULK_BATCH_ID:
+        excludes.extend(SILVER_STATIC_MODELS)
+
     _run_dbt_cli(
         [
             "build",
@@ -178,13 +205,30 @@ def run_dbt_silver(
             "resource_type:seed",
             "path:models/silver",
             "--exclude",
-            "gold_gt*",
+            *excludes,
             "--fail-fast",
         ],
         batch_id=batch_id,
         project_dir=project_dir,
         profiles_dir=profiles_dir,
     )
+
+    # Ở batch cuối (2018-08), chạy bổ sung dbt test cho 5 bảng tĩnh (không dựng lại bảng)
+    # để đảm bảo mọi kiểm thử is_final_batch() (như AN-10..AN-12) đều được chạy đầy đủ.
+    if batch_id == FINAL_BATCH_ID:
+        _run_dbt_cli(
+            [
+                "test",
+                "--select",
+                *SILVER_STATIC_TABLES,
+                "--exclude",
+                "gold_gt*",
+                "--fail-fast",
+            ],
+            batch_id=batch_id,
+            project_dir=project_dir,
+            profiles_dir=profiles_dir,
+        )
     return {"stage": "silver", "batch_id": batch_id, "status": "ok"}
 
 
